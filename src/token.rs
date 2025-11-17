@@ -1,49 +1,7 @@
-use crate::token::Token2::{Double, Int};
+use crate::token::Token::{Double, Int};
 
-#[derive(Debug)]
-pub struct Token {
-    pub kind: TokenKind,
-    pub literal: String,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum TokenKind {
-    Illegal,
-    Eof,
-
-    Ident,
-    Int,
-
-    Assign,
-    Plus,
-    Minus,
-    Bang,
-    Asterisk,
-    Slash,
-    Lt,
-    Gt,
-    
-    Comma,
-    Semicolon,
-
-    LParen,
-    RParen,
-    LBrace,
-    RBrace,
-
-    Function,
-    Let,
-    If,
-    Else,
-    Return,
-    True,
-    False,
-    Eq,
-    NotEq,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum Token2 {
+#[derive(Debug, PartialEq, Clone)]
+pub enum Token {
     Illegal(char),
     Eof,
     Ident(String),
@@ -74,7 +32,7 @@ pub enum Token2 {
     NotEq,
 }
 
-pub fn lookup_number(literal: &str) -> Result<Token2, String> {
+pub fn lookup_number(literal: &str) -> Result<Token, String> {
     if literal.contains('.') {
         if literal.ends_with('.') {
             Err(format!("failed to parse as double {}", literal))
@@ -92,50 +50,13 @@ pub fn lookup_number(literal: &str) -> Result<Token2, String> {
 
 pub fn lookup_ident(ident: &str) -> Token {
     match ident {
-        "fn" => Token {
-            kind: TokenKind::Function,
-            literal: "fn".to_string(),
-        },
-        "let" => Token {
-            kind: TokenKind::Let,
-            literal: "let".to_string(),
-        },
-        "if" => Token {
-            kind: TokenKind::If,
-            literal: "if".to_string(),
-        },
-        "else" => Token {
-            kind: TokenKind::Else,
-            literal: "else".to_string(),
-        },
-        "return" => Token {
-            kind: TokenKind::Return,
-            literal: "return".to_string(),
-        },
-        "true" => Token {
-            kind: TokenKind::True,
-            literal: "true".to_string(),
-        },
-        "false" => Token {
-            kind: TokenKind::False,
-            literal: "false".to_string(),
-        },
-        _ => Token {
-            kind: TokenKind::Ident,
-            literal: ident.to_string(),
-        }
-    }
-}
-
-pub fn lookup_ident2(ident: &str) -> Token2 {
-    match ident {
-        "fn" => Token2::Function,
-        "let" => Token2::Let,
-        "if" => Token2::If,
-        "else" => Token2::Else,
-        "return" => Token2::Return,
-        "true" => Token2::True,
-        "false" => Token2::False,
-        _ => Token2::Ident(ident.to_string()),
+        "fn" => Token::Function,
+        "let" => Token::Let,
+        "if" => Token::If,
+        "else" => Token::Else,
+        "return" => Token::Return,
+        "true" => Token::True,
+        "false" => Token::False,
+        _ => Token::Ident(ident.to_string()),
     }
 }
