@@ -98,7 +98,7 @@ impl Lexer {
                             let ident_literal: String = self.read_ident_literal();
                             let token = lookup_ident(&ident_literal);
                             if let Token::Ident(_) = token {
-                                vec![Token::LParen, Token::Int(-1), Token::Asterisk, token, Token::RParen]
+                                vec![Token::Int(-1), Token::Asterisk, token]
                             } else {
                                 vec![Token::Minus]
                             }
@@ -444,9 +444,9 @@ mod test {
             vec![Token::Asterisk],
             vec![Token::Minus],
             vec![Token::LParen],
-            vec![Token::LParen, Token::Int(-1), Token::Asterisk, Token::Ident("y".to_string()), Token::RParen],
+            vec![Token::Int(-1), Token::Asterisk, Token::Ident("y".to_string())],
             vec![Token::Slash],
-            vec![Token::LParen, Token::Int(-1), Token::Asterisk, Token::Ident("x".to_string()), Token::RParen],
+            vec![Token::Int(-1), Token::Asterisk, Token::Ident("x".to_string())],
             vec![Token::RParen],
             vec![Token::RBrace],
             vec![Token::Semicolon],
@@ -462,7 +462,7 @@ mod test {
             vec![Token::Asterisk],
             vec![Token::Minus],
             vec![Token::LParen],
-            vec![Token::LParen, Token::Int(-1), Token::Asterisk, Token::Ident("x".to_string()), Token::RParen],
+            vec![Token::Int(-1), Token::Asterisk, Token::Ident("x".to_string())],
             vec![Token::Minus],
             vec![Token::Int(-1)],
             vec![Token::RParen],
