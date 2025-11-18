@@ -1,3 +1,4 @@
+use std::vec;
 use crate::token::{Token, lookup_ident, lookup_number};
 
 pub struct Lexer {
@@ -37,46 +38,46 @@ impl Lexer {
         }
     }
 
-    pub fn next_token(&mut self) -> Result<Token, String> {
+    pub fn next_token(&mut self) -> Result<Vec<Token>, String> {
         self.skip_whitespace();
 
-        let token = match self.ch {
+        let tokens: Vec<Token> = match self.ch {
             '=' => {
                 self.read_char();
                 if self.ch == '=' {
                     self.read_char();
-                    Token::Eq
+                    vec![Token::Eq]
                 } else {
-                    Token::Assign
+                    vec![Token::Assign]
                 }
             }
             '+' => {
                 self.read_char();
-                Token::Plus
+                vec![Token::Plus]
             }
             '(' => {
                 self.read_char();
-                Token::LParen
+                vec![Token::LParen]
             }
             ')' => {
                 self.read_char();
-                Token::RParen
+                vec![Token::RParen]
             }
             '{' => {
                 self.read_char();
-                Token::LBrace
+                vec![Token::LBrace]
             }
             '}' => {
                 self.read_char();
-                Token::RBrace
+                vec![Token::RBrace]
             }
             ',' => {
                 self.read_char();
-                Token::Comma
+                vec![Token::Comma]
             }
             ';' => {
                 self.read_char();
-                Token::Semicolon
+                vec![Token::Semicolon]
             }
             '-' => {
                 self.read_char();
@@ -94,72 +95,79 @@ impl Lexer {
                         || prev_token == Token::Slash
                     {
                         if Lexer::is_valid_ident_part(self.ch) {
-                            let mut ident_literal: String = self.read_ident_literal();
-                            ident_literal.insert(0, '-');
-                            lookup_ident(&ident_literal)
+                            let ident_literal: String = self.read_ident_literal();
+                            let token = lookup_ident(&ident_literal);
+                            if let Token::Ident(_) = token {
+                                vec![Token::LParen, Token::Int(-1), Token::Asterisk, token, Token::RParen]
+                            } else {
+                                vec![Token::Minus]
+                            }
                         } else if self.ch.is_numeric() {
                             let mut literal: String = self.read_numeric_literal();
                             literal.insert(0, '-');
-                            lookup_number(&literal)?
+                            vec![lookup_number(&literal)?]
                         } else {
-                            Token::Minus
+                            vec![Token::Minus]
                         }
                     } else {
-                        Token::Minus
+                        vec![Token::Minus]
                     }
                 } else if prev_token.is_none() && self.ch.is_numeric() {
                     let mut literal: String = self.read_numeric_literal();
                     literal.insert(0, '-');
-                    lookup_number(&literal)?
+                    vec![lookup_number(&literal)?]
                 } else {
-                    Token::Minus
+                    vec![Token::Minus]
                 }
             }
             '!' => {
                 self.read_char();
                 if self.ch == '=' {
                     self.read_char();
-                    Token::NotEq
+                    vec![Token::NotEq]
                 } else {
-                    Token::Bang
+                    vec![Token::Bang]
                 }
             }
             '/' => {
                 self.read_char();
-                Token::Slash
+                vec![Token::Slash]
             }
             '*' => {
                 self.read_char();
-                Token::Asterisk
+                vec![Token::Asterisk]
             }
             '<' => {
                 self.read_char();
                 if self.ch == '>' {
                     self.read_char();
-                    Token::NotEq
+                    vec![Token::NotEq]
                 } else {
-                    Token::Lt
+                    vec![Token::Lt]
                 }
             }
             '>' => {
                 self.read_char();
-                Token::Gt
+                vec![Token::Gt]
             }
-            '\0' => Token::Eof,
+            '\0' => vec![Token::Eof],
             _ => {
                 if Lexer::is_valid_ident_part(self.ch) {
                     let ident_literal: String = self.read_ident_literal();
-                    lookup_ident(&ident_literal)
+                    vec![lookup_ident(&ident_literal)]
                 } else if self.ch.is_numeric() {
                     let literal: String = self.read_numeric_literal();
-                    lookup_number(&literal)?
+                    vec![lookup_number(&literal)?]
                 } else {
-                    Token::Illegal(self.ch)
+                    vec![Token::Illegal(self.ch)]
                 }
             }
         };
-        self.prev_token = Some(token.clone());
-        Ok(token)
+        if !tokens.is_empty() {
+            let last = tokens.last().unwrap().clone();
+            self.prev_token = Some(last);
+        }
+        Ok(tokens)
     }
 
     fn read_numeric_literal(&mut self) -> String {
@@ -240,228 +248,228 @@ mod test {
         let f = fn(x) { -2.3 * -(-x - -1) };
         "#;
 
-        let expected: Vec<Token> = vec![
-            Token::Let,
-            Token::Ident("five_point_1".to_string()),
-            Token::Assign,
-            Token::Double(5.1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("ten".to_string()),
-            Token::Assign,
-            Token::Int(10),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("minus".to_string()),
-            Token::Assign,
-            Token::Function,
-            Token::LParen,
-            Token::Ident("x".to_string()),
-            Token::Comma,
-            Token::Ident("y".to_string()),
-            Token::RParen,
-            Token::LBrace,
-            Token::Ident("x".to_string()),
-            Token::Minus,
-            Token::Ident("y".to_string()),
-            Token::Semicolon,
-            Token::RBrace,
-            Token::Let,
-            Token::Ident("result".to_string()),
-            Token::Assign,
-            Token::Ident("minus".to_string()),
-            Token::LParen,
-            Token::Ident("five".to_string()),
-            Token::Comma,
-            Token::Ident("ten".to_string()),
-            Token::RParen,
-            Token::Semicolon,
-            Token::Bang,
-            Token::Minus,
-            Token::Slash,
-            Token::Asterisk,
-            Token::Int(5),
-            Token::Semicolon,
-            Token::Int(5),
-            Token::Lt,
-            Token::Int(10),
-            Token::Gt,
-            Token::Int(5),
-            Token::Semicolon,
-            Token::If,
-            Token::Int(5),
-            Token::Lt,
-            Token::Int(10),
-            Token::LBrace,
-            Token::Return,
-            Token::True,
-            Token::Semicolon,
-            Token::RBrace,
-            Token::Else,
-            Token::LBrace,
-            Token::Return,
-            Token::False,
-            Token::Semicolon,
-            Token::RBrace,
-            Token::Int(10),
-            Token::Eq,
-            Token::Int(10),
-            Token::Semicolon,
-            Token::Int(10),
-            Token::NotEq,
-            Token::Int(9),
-            Token::Semicolon,
-            Token::Int(-1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("minus_five_point_1".to_string()),
-            Token::Assign,
-            Token::Double(-5.1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("minus_ten".to_string()),
-            Token::Assign,
-            Token::Int(-10),
-            Token::Semicolon,
-            Token::Int(10),
-            Token::Eq,
-            Token::Int(-10),
-            Token::Semicolon,
-            Token::Int(10),
-            Token::NotEq,
-            Token::Int(-9),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-1),
-            Token::Minus,
-            Token::Int(-2),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Double(-3.1),
-            Token::Plus,
-            Token::Int(-2),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-3),
-            Token::Minus,
-            Token::Double(-2.3),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-3),
-            Token::Plus,
-            Token::Double(-2.3),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-3),
-            Token::Plus,
-            Token::Double(2.3),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-3),
-            Token::Plus,
-            Token::Int(1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Double(-1.2),
-            Token::NotEq,
-            Token::Int(-2),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(1),
-            Token::NotEq,
-            Token::Double(-2.1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-1),
-            Token::NotEq,
-            Token::Double(2.1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-1),
-            Token::Eq,
-            Token::Int(-2),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Double(1.2),
-            Token::Eq,
-            Token::Double(-2.1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-1),
-            Token::Eq,
-            Token::Double(2.1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-3),
-            Token::Plus,
-            Token::Int(-1),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("f".to_string()),
-            Token::Assign,
-            Token::Function,
-            Token::LParen,
-            Token::Ident("x".to_string()),
-            Token::Comma,
-            Token::Ident("y".to_string()),
-            Token::RParen,
-            Token::LBrace,
-            Token::Ident("x".to_string()),
-            Token::Asterisk,
-            Token::Minus,
-            Token::LParen,
-            Token::Ident("-y".to_string()),
-            Token::Slash,
-            Token::Ident("-x".to_string()),
-            Token::RParen,
-            Token::RBrace,
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("f".to_string()),
-            Token::Assign,
-            Token::Function,
-            Token::LParen,
-            Token::Ident("x".to_string()),
-            Token::RParen,
-            Token::LBrace,
-            Token::Double(-2.3),
-            Token::Asterisk,
-            Token::Minus,
-            Token::LParen,
-            Token::Ident("-x".to_string()),
-            Token::Minus,
-            Token::Int(-1),
-            Token::RParen,
-            Token::RBrace,
-            Token::Semicolon,
+        let expected: Vec<Vec<Token>> = vec![
+            vec![Token::Let],
+            vec![Token::Ident("five_point_1".to_string())],
+            vec![Token::Assign],
+            vec![Token::Double(5.1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("ten".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(10)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("minus".to_string())],
+            vec![Token::Assign],
+            vec![Token::Function],
+            vec![Token::LParen],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Comma],
+            vec![Token::Ident("y".to_string())],
+            vec![Token::RParen],
+            vec![Token::LBrace],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Minus],
+            vec![Token::Ident("y".to_string())],
+            vec![Token::Semicolon],
+            vec![Token::RBrace],
+            vec![Token::Let],
+            vec![Token::Ident("result".to_string())],
+            vec![Token::Assign],
+            vec![Token::Ident("minus".to_string())],
+            vec![Token::LParen],
+            vec![Token::Ident("five".to_string())],
+            vec![Token::Comma],
+            vec![Token::Ident("ten".to_string())],
+            vec![Token::RParen],
+            vec![Token::Semicolon],
+            vec![Token::Bang],
+            vec![Token::Minus],
+            vec![Token::Slash],
+            vec![Token::Asterisk],
+            vec![Token::Int(5)],
+            vec![Token::Semicolon],
+            vec![Token::Int(5)],
+            vec![Token::Lt],
+            vec![Token::Int(10)],
+            vec![Token::Gt],
+            vec![Token::Int(5)],
+            vec![Token::Semicolon],
+            vec![Token::If],
+            vec![Token::Int(5)],
+            vec![Token::Lt],
+            vec![Token::Int(10)],
+            vec![Token::LBrace],
+            vec![Token::Return],
+            vec![Token::True],
+            vec![Token::Semicolon],
+            vec![Token::RBrace],
+            vec![Token::Else],
+            vec![Token::LBrace],
+            vec![Token::Return],
+            vec![Token::False],
+            vec![Token::Semicolon],
+            vec![Token::RBrace],
+            vec![Token::Int(10)],
+            vec![Token::Eq],
+            vec![Token::Int(10)],
+            vec![Token::Semicolon],
+            vec![Token::Int(10)],
+            vec![Token::NotEq],
+            vec![Token::Int(9)],
+            vec![Token::Semicolon],
+            vec![Token::Int(-1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("minus_five_point_1".to_string())],
+            vec![Token::Assign],
+            vec![Token::Double(-5.1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("minus_ten".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-10)],
+            vec![Token::Semicolon],
+            vec![Token::Int(10)],
+            vec![Token::Eq],
+            vec![Token::Int(-10)],
+            vec![Token::Semicolon],
+            vec![Token::Int(10)],
+            vec![Token::NotEq],
+            vec![Token::Int(-9)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-1)],
+            vec![Token::Minus],
+            vec![Token::Int(-2)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Double(-3.1)],
+            vec![Token::Plus],
+            vec![Token::Int(-2)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-3)],
+            vec![Token::Minus],
+            vec![Token::Double(-2.3)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-3)],
+            vec![Token::Plus],
+            vec![Token::Double(-2.3)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-3)],
+            vec![Token::Plus],
+            vec![Token::Double(2.3)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-3)],
+            vec![Token::Plus],
+            vec![Token::Int(1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Double(-1.2)],
+            vec![Token::NotEq],
+            vec![Token::Int(-2)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(1)],
+            vec![Token::NotEq],
+            vec![Token::Double(-2.1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-1)],
+            vec![Token::NotEq],
+            vec![Token::Double(2.1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-1)],
+            vec![Token::Eq],
+            vec![Token::Int(-2)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Double(1.2)],
+            vec![Token::Eq],
+            vec![Token::Double(-2.1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-1)],
+            vec![Token::Eq],
+            vec![Token::Double(2.1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Assign],
+            vec![Token::Int(-3)],
+            vec![Token::Plus],
+            vec![Token::Int(-1)],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("f".to_string())],
+            vec![Token::Assign],
+            vec![Token::Function],
+            vec![Token::LParen],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Comma],
+            vec![Token::Ident("y".to_string())],
+            vec![Token::RParen],
+            vec![Token::LBrace],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::Asterisk],
+            vec![Token::Minus],
+            vec![Token::LParen],
+            vec![Token::LParen, Token::Int(-1), Token::Asterisk, Token::Ident("y".to_string()), Token::RParen],
+            vec![Token::Slash],
+            vec![Token::LParen, Token::Int(-1), Token::Asterisk, Token::Ident("x".to_string()), Token::RParen],
+            vec![Token::RParen],
+            vec![Token::RBrace],
+            vec![Token::Semicolon],
+            vec![Token::Let],
+            vec![Token::Ident("f".to_string())],
+            vec![Token::Assign],
+            vec![Token::Function],
+            vec![Token::LParen],
+            vec![Token::Ident("x".to_string())],
+            vec![Token::RParen],
+            vec![Token::LBrace],
+            vec![Token::Double(-2.3)],
+            vec![Token::Asterisk],
+            vec![Token::Minus],
+            vec![Token::LParen],
+            vec![Token::LParen, Token::Int(-1), Token::Asterisk, Token::Ident("x".to_string()), Token::RParen],
+            vec![Token::Minus],
+            vec![Token::Int(-1)],
+            vec![Token::RParen],
+            vec![Token::RBrace],
+            vec![Token::Semicolon],
 
-            Token::Eof,
+            vec![Token::Eof],
         ];
 
         let mut lexer = lexer::Lexer::new(input);
