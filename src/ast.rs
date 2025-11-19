@@ -5,8 +5,26 @@ trait Node {
     fn print_string(&self) -> String;
 }
 
+struct Program {
+    statements: Vec<StatementNode>,
+}
+
 enum StatementNode {
     Let(LetStatement),
+}
+
+struct LetStatement {
+    token: Token,
+    identifier: Identifier,
+    value: Option<ExpressionNode>,
+}
+
+struct Identifier {
+    token: Token,
+}
+
+enum ExpressionNode {
+    IdentifierNode(Identifier),
 }
 
 impl Node for StatementNode {
@@ -23,9 +41,7 @@ impl Node for StatementNode {
     }
 }
 
-enum ExpressionNode {
-    IdentifierNode(Identifier),
-}
+
 
 impl Node for ExpressionNode {
     fn token_literal(&self) -> String {
@@ -39,10 +55,6 @@ impl Node for ExpressionNode {
             ExpressionNode::IdentifierNode(ident) => ident.print_string(),
         }
     }
-}
-
-struct Program {
-    statements: Vec<StatementNode>,
 }
 
 impl Node for Program {
@@ -67,14 +79,10 @@ impl Node for Program {
     }
 }
 
-struct Identifier {
-    token: Token,
-}
-
 impl Node for Identifier {
     fn token_literal(&self) -> String {
         match &self.token {
-            Token::Ident(_) => "Ident".to_string(),
+            Token::Ident(name) => name.clone(),
             _ => panic!(),
         }
     }
@@ -87,16 +95,10 @@ impl Node for Identifier {
     }
 }
 
-struct LetStatement {
-    token: Token,
-    identifier: Identifier,
-    value: Option<ExpressionNode>,
-}
-
 impl Node for LetStatement {
     fn token_literal(&self) -> String {
         match &self.token {
-            Token::Let => "Let".to_string(),
+            Token::Let => "let".to_string(),
             _ => panic!(),
         }
     }
