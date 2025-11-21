@@ -20,14 +20,12 @@ pub fn start(stdin: Stdin, mut stdout: Stdout) {
 
         let mut lexer: Lexer = Lexer::new(&buffer);
 
-        'outer: loop {
-            match lexer.next_tokens() {
-                Ok(v) => {
-                    for t in v {
-                        match t {
-                            Token::Eof => break 'outer,
-                            _ => write!(stdout, "{t:?}\n").expect("Token should have been written")
-                        }
+        loop {
+            match lexer.next_token() {
+                Ok(t) => {
+                    match t {
+                        Token::Eof => break,
+                        _ => write!(stdout, "{t:?}\n").expect("Token should have been written")
                     }
                 }
                 Err(error) => {

@@ -4,22 +4,22 @@ use crate::token::Token;
 
 struct Parser {
     lexer: Lexer,
-    current_tokens: Option<Vec<Token>>,
-    peek_tokens: Option<Vec<Token>>,
+    current_tokens: Option<Token>,
+    peek_tokens: Option<Token>,
 }
 
 impl Parser {
     fn new(mut lexer: Lexer) -> Result<Parser, String> {
         Ok(Parser {
-            current_tokens: Some(lexer.next_tokens()?),
-            peek_tokens: Some(lexer.next_tokens()?),
+            current_tokens: Some(lexer.next_token()?),
+            peek_tokens: Some(lexer.next_token()?),
             lexer,
         })
     }
 
     fn next_tokens(&mut self) -> Result<(), String> {
         self.current_tokens = self.peek_tokens.take();
-        self.peek_tokens = Some(self.lexer.next_tokens()?);
+        self.peek_tokens = Some(self.lexer.next_token()?);
         Ok(())
     }
 
