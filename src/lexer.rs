@@ -38,7 +38,7 @@ impl Lexer {
         }
     }
 
-    pub fn next_token(&mut self) -> Result<Vec<Token>, String> {
+    pub fn next_tokens(&mut self) -> Result<Vec<Token>, String> {
         self.skip_whitespace();
 
         let tokens: Vec<Token> = match self.ch {
@@ -475,7 +475,7 @@ mod test {
         let mut lexer = lexer::Lexer::new(input);
 
         for (_, exp_token) in expected.into_iter().enumerate() {
-            let next_token = lexer.next_token();
+            let next_token = lexer.next_tokens();
             assert_eq!(exp_token, next_token.unwrap());
         }
     }

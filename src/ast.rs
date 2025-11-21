@@ -5,7 +5,7 @@ trait Node {
     fn print_string(&self) -> String;
 }
 
-struct Program {
+pub struct Program {
     statements: Vec<StatementNode>,
 }
 

@@ -21,7 +21,7 @@ pub fn start(stdin: Stdin, mut stdout: Stdout) {
         let mut lexer: Lexer = Lexer::new(&buffer);
 
         'outer: loop {
-            match lexer.next_token() {
+            match lexer.next_tokens() {
                 Ok(v) => {
                     for t in v {
                         match t {
