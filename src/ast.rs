@@ -1,29 +1,33 @@
 use crate::token::Token;
 
-trait Node {
+pub trait Node {
     fn token_literal(&self) -> String;
     fn print_string(&self) -> String;
 }
 
 pub struct Program {
-    statements: Vec<StatementNode>,
+    pub statements: Vec<StatementNode>,
 }
 
-enum StatementNode {
+#[derive(Debug)]
+pub enum StatementNode {
     Let(LetStatement),
 }
 
-struct LetStatement {
-    token: Token,
-    identifier: Identifier,
-    value: Option<ExpressionNode>,
+#[derive(Debug)]
+pub struct LetStatement {
+    pub token: Token,
+    pub identifier: Identifier,
+    pub value: Option<ExpressionNode>,
 }
 
-struct Identifier {
-    token: Token,
+#[derive(Debug)]
+pub struct Identifier {
+    pub token: Token,
 }
 
-enum ExpressionNode {
+#[derive(Debug)]
+pub enum ExpressionNode {
     IdentifierNode(Identifier),
 }
 

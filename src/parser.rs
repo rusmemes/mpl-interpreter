@@ -27,3 +27,51 @@ impl Parser {
         todo!()
     }
 }
+
+#[cfg(test)]
+mod test {
+    use crate::ast::{Node, StatementNode};
+    use crate::lexer::Lexer;
+    use crate::parser::Parser;
+    use crate::token::Token;
+
+    #[test]
+    fn test_let_statements() {
+        let input = r#"
+        let x = 5;
+        let y= 10;
+        let foobar = 838383;
+        "#;
+
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+
+        assert_eq!(statements.len(), 3);
+
+        let expected = vec!["x", "y", "foobar"];
+        for (id, node) in statements.iter().enumerate() {
+            let identifier = expected[id];
+            test_let_statement(identifier, node);
+        }
+    }
+
+    fn test_let_statement(expected: &str, actual: &StatementNode) {
+
+        assert_eq!("let", &actual.token_literal());
+
+        match actual {
+            StatementNode::Let(stmt) => {
+                let token = &stmt.identifier.token;
+                match token {
+                    Token::Ident(actual) => {
+                        assert_eq!(expected, actual);
+                    },
+                    other => panic!("Expected ident, got {:?}", other),
+                }
+            },
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
+    }
+}
