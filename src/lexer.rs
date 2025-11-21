@@ -104,7 +104,9 @@ impl Lexer {
                             }
                         } else if self.ch.is_numeric() {
                             let mut literal: String = self.read_numeric_literal();
-                            literal.insert(0, '-');
+                            if literal.chars().any(|c| c != '0' && c != '.') {
+                                literal.insert(0, '-');
+                            }
                             vec![lookup_number(&literal)?]
                         } else {
                             vec![Token::Minus]
