@@ -26,12 +26,8 @@ impl Parser {
     fn parse(&mut self) -> Result<Program, String> {
         let mut statements = vec![];
 
-        while let Some(token) = &self.current_token {
-            if token != &Token::Eof {
-                statements.push(self.parse_statement()?);
-            } else {
-                break;
-            }
+        while !self.curr_token_is(&Token::Eof) {
+            statements.push(self.parse_statement()?);
         }
 
         Ok(Program { statements })
@@ -45,7 +41,7 @@ impl Parser {
             )),
             Some(token) => match token {
                 Token::Let => self.parse_let_statement(),
-                _ => todo!(),
+                _ => todo!("the token {:?} is not supported yet", token),
             },
         }
     }
@@ -63,7 +59,7 @@ impl Parser {
             self.next_tokens()?;
             if let Some(Token::Assign) = &self.peek_token {
                 self.next_tokens()?;
-                while !self.curr_token_is(&Token::Semicolon) {
+                while !self.curr_token_is(&Token::Semicolon) && !self.curr_token_is(&Token::Eof) {
                     self.next_tokens()?;
                 }
                 self.next_tokens()?;
@@ -78,7 +74,7 @@ impl Parser {
 
     fn curr_token_is(&self, expected: &Token) -> bool {
         if let Some(token) = &self.current_token {
-            token == expected || token == &Token::Eof
+            token == expected
         } else {
             false
         }
