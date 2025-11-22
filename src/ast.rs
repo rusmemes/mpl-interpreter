@@ -12,12 +12,19 @@ pub struct Program {
 #[derive(Debug)]
 pub enum StatementNode {
     Let(LetStatement),
+    Return(ReturnStatement),
 }
 
 #[derive(Debug)]
 pub struct LetStatement {
     pub token: Token,
     pub identifier: Identifier,
+    pub value: Option<ExpressionNode>,
+}
+
+#[derive(Debug)]
+pub struct ReturnStatement {
+    pub token: Token,
     pub value: Option<ExpressionNode>,
 }
 
@@ -35,12 +42,14 @@ impl Node for StatementNode {
     fn token_literal(&self) -> String {
         match self {
             StatementNode::Let(stmt) => stmt.token_literal(),
+            StatementNode::Return(stmt) => stmt.token_literal(),
         }
     }
 
     fn print_string(&self) -> String {
         match self {
             StatementNode::Let(stmt) => stmt.print_string(),
+            StatementNode::Return(stmt) => stmt.print_string(),
         }
     }
 }
@@ -68,6 +77,7 @@ impl Node for Program {
         } else {
             match &self.statements[0] {
                 StatementNode::Let(stmt) => stmt.token_literal(),
+                StatementNode::Return(stmt) => stmt.token_literal(),
             }
         }
     }
@@ -116,6 +126,27 @@ impl Node for LetStatement {
 
         if let Some(value) = &self.value {
             statement.push_str(&format!(" = {}", value.print_string()));
+        }
+
+        statement.push_str(";");
+
+        statement
+    }
+}
+
+impl Node for ReturnStatement {
+    fn token_literal(&self) -> String {
+        match &self.token {
+            Token::Return => "return".to_string(),
+            _ => panic!(),
+        }
+    }
+
+    fn print_string(&self) -> String {
+        let mut statement = self.token_literal();
+
+        if let Some(value) = &self.value {
+            statement.push_str(&format!(" {}", value.print_string()));
         }
 
         statement.push_str(";");

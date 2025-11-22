@@ -1,4 +1,4 @@
-use crate::ast::{Identifier, LetStatement, Program, StatementNode};
+use crate::ast::{Identifier, LetStatement, Program, ReturnStatement, StatementNode};
 use crate::lexer::Lexer;
 use crate::token::Token;
 
@@ -41,6 +41,7 @@ impl Parser {
             )),
             Some(token) => match token {
                 Token::Let => self.parse_let_statement(),
+                Token::Return => self.parse_return_statement(),
                 _ => todo!("the token {:?} is not supported yet", token),
             },
         }
@@ -70,6 +71,21 @@ impl Parser {
         } else {
             Err(format!("Unexpected peek token: {:?}", self.peek_token))
         }
+    }
+
+    fn parse_return_statement(&mut self) -> Result<StatementNode, String> {
+
+        let statement_node = StatementNode::Return(ReturnStatement {
+            token: self.current_token.take().unwrap(),
+            value: None,
+        });
+
+        self.next_tokens()?;
+        while !self.curr_token_is(&Token::Semicolon) && !self.curr_token_is(&Token::Eof) {
+            self.next_tokens()?;
+        }
+        self.next_tokens()?;
+        Ok(statement_node)
     }
 
     fn curr_token_is(&self, expected: &Token) -> bool {
@@ -107,6 +123,26 @@ mod test {
         for (id, node) in statements.iter().enumerate() {
             let identifier = expected[id];
             test_let_statement(identifier, node);
+        }
+    }
+
+    #[test]
+    fn test_return_statements() {
+        let input = r#"
+        return 42;
+        return 1+2;
+        return func(1,2,-x);
+        "#;
+
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+
+        assert_eq!(statements.len(), 3);
+
+        for node in statements {
+            assert_eq!("return", &node.token_literal());
         }
     }
 
