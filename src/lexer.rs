@@ -492,7 +492,7 @@ mod test {
 
         let mut lexer = lexer::Lexer::new(input);
 
-        for (_, exp_token) in expected.into_iter().enumerate() {
+        for exp_token in expected.into_iter() {
             let next_token = lexer.next_token();
             assert_eq!(exp_token, next_token.unwrap());
         }
