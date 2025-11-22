@@ -1,30 +1,87 @@
-use crate::ast::Program;
+use crate::ast::{Identifier, LetStatement, Program, StatementNode};
 use crate::lexer::Lexer;
 use crate::token::Token;
 
 struct Parser {
     lexer: Lexer,
-    current_tokens: Option<Token>,
-    peek_tokens: Option<Token>,
+    current_token: Option<Token>,
+    peek_token: Option<Token>,
 }
 
 impl Parser {
     fn new(mut lexer: Lexer) -> Result<Parser, String> {
         Ok(Parser {
-            current_tokens: Some(lexer.next_token()?),
-            peek_tokens: Some(lexer.next_token()?),
+            current_token: Some(lexer.next_token()?),
+            peek_token: Some(lexer.next_token()?),
             lexer,
         })
     }
 
     fn next_tokens(&mut self) -> Result<(), String> {
-        self.current_tokens = self.peek_tokens.take();
-        self.peek_tokens = Some(self.lexer.next_token()?);
+        self.current_token = self.peek_token.take();
+        self.peek_token = Some(self.lexer.next_token()?);
         Ok(())
     }
 
     fn parse(&mut self) -> Result<Program, String> {
-        todo!()
+        let mut statements = vec![];
+
+        while let Some(token) = &self.current_token {
+            if token != &Token::Eof {
+                statements.push(self.parse_statement()?);
+            } else {
+                break;
+            }
+        }
+
+        Ok(Program { statements })
+    }
+
+    fn parse_statement(&mut self) -> Result<StatementNode, String> {
+        match &self.current_token {
+            None => Err(format!("Unexpected current token: {:?}", self.current_token)),
+            Some(token) => {
+                match token {
+                    Token::Let => self.parse_let_statement(),
+                    _ => todo!()
+                }
+            }
+        }
+    }
+
+    fn parse_let_statement(&mut self) -> Result<StatementNode, String> {
+        if let Some(Token::Ident(_)) = &self.peek_token {
+
+            let statement_node = StatementNode::Let(LetStatement {
+                value: None,
+                identifier: Identifier {
+                    token: self.peek_token.take().unwrap(),
+                },
+                token: self.current_token.take().unwrap(),
+            });
+
+            self.next_tokens()?;
+            if let Some(Token::Assign) = &self.peek_token {
+                self.next_tokens()?;
+                while !self.curr_token_is(&Token::Semicolon) {
+                    self.next_tokens()?;
+                }
+                self.next_tokens()?;
+                Ok(statement_node)
+            } else {
+                Err(format!("Unexpected peek token: {:?}", self.peek_token))
+            }
+        } else {
+            Err(format!("Unexpected peek token: {:?}", self.peek_token))
+        }
+    }
+
+    fn curr_token_is(&self, expected: &Token) -> bool {
+        if let Some(token) = &self.current_token {
+            token == expected || token == &Token::Eof
+        } else {
+            false
+        }
     }
 }
 
@@ -58,7 +115,6 @@ mod test {
     }
 
     fn test_let_statement(expected: &str, actual: &StatementNode) {
-
         assert_eq!("let", &actual.token_literal());
 
         match actual {
@@ -67,10 +123,10 @@ mod test {
                 match token {
                     Token::Ident(actual) => {
                         assert_eq!(expected, actual);
-                    },
+                    }
                     other => panic!("Expected ident, got {:?}", other),
                 }
-            },
+            }
             other => panic!("expected StatementNode::Let but got {:?}", other),
         }
     }
