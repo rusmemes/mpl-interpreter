@@ -39,19 +39,19 @@ impl Parser {
 
     fn parse_statement(&mut self) -> Result<StatementNode, String> {
         match &self.current_token {
-            None => Err(format!("Unexpected current token: {:?}", self.current_token)),
-            Some(token) => {
-                match token {
-                    Token::Let => self.parse_let_statement(),
-                    _ => todo!()
-                }
-            }
+            None => Err(format!(
+                "Unexpected current token: {:?}",
+                self.current_token
+            )),
+            Some(token) => match token {
+                Token::Let => self.parse_let_statement(),
+                _ => todo!(),
+            },
         }
     }
 
     fn parse_let_statement(&mut self) -> Result<StatementNode, String> {
         if let Some(Token::Ident(_)) = &self.peek_token {
-
             let statement_node = StatementNode::Let(LetStatement {
                 value: None,
                 identifier: Identifier {
