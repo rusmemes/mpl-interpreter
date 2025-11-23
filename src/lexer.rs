@@ -1,5 +1,5 @@
-use std::vec;
 use crate::token::{Token, lookup_ident, lookup_number};
+use std::vec;
 
 pub struct Lexer {
     input: Vec<char>,
@@ -55,7 +55,16 @@ impl Lexer {
     fn next_tokens(&mut self) -> Result<Vec<Token>, String> {
         self.skip_whitespace();
 
-        let tokens: Vec<Token> = match self.ch {
+        let tokens: Vec<Token> = self.parse_tokens()?;
+        if !tokens.is_empty() {
+            let last = tokens.last().unwrap().clone();
+            self.prev_token = Some(last);
+        }
+        Ok(tokens)
+    }
+
+    fn parse_tokens(&mut self) -> Result<Vec<Token>, String> {
+        Ok(match self.ch {
             '=' => {
                 self.read_char();
                 if self.ch == '=' {
@@ -93,51 +102,7 @@ impl Lexer {
                 self.read_char();
                 vec![Token::Semicolon]
             }
-            '-' => {
-                self.read_char();
-                let prev_token = self.prev_token.take();
-                if let Some(prev_token) = prev_token {
-                    if prev_token == Token::Assign
-                        || prev_token == Token::Semicolon
-                        || prev_token == Token::Eq
-                        || prev_token == Token::NotEq
-                        || prev_token == Token::Minus
-                        || prev_token == Token::Plus
-                        || prev_token == Token::LBrace
-                        || prev_token == Token::LParen
-                        || prev_token == Token::Asterisk
-                        || prev_token == Token::Slash
-                    {
-                        if Lexer::is_valid_ident_part(self.ch) {
-                            let ident_literal: String = self.read_ident_literal();
-                            let token = lookup_ident(&ident_literal);
-                            if let Token::Ident(_) = token {
-                                vec![Token::Int(-1), Token::Asterisk, token]
-                            } else {
-                                vec![Token::Minus]
-                            }
-                        } else if self.ch.is_numeric() {
-                            let mut literal: String = self.read_numeric_literal();
-                            if literal.chars().any(|c| c != '0' && c != '.') {
-                                literal.insert(0, '-');
-                            }
-                            vec![lookup_number(&literal)?]
-                        } else {
-                            vec![Token::Minus]
-                        }
-                    } else {
-                        vec![Token::Minus]
-                    }
-                } else if prev_token.is_none() && self.ch.is_numeric() {
-                    let mut literal: String = self.read_numeric_literal();
-                    if literal.chars().any(|c| c != '0' && c != '.') {
-                        literal.insert(0, '-');
-                    }
-                    vec![lookup_number(&literal)?]
-                } else {
-                    vec![Token::Minus]
-                }
-            }
+            '-' => self.parse_minus()?,
             '!' => {
                 self.read_char();
                 if self.ch == '=' {
@@ -169,23 +134,66 @@ impl Lexer {
                 vec![Token::Gt]
             }
             '\0' => vec![Token::Eof],
-            _ => {
+            _ => self.parse_identifier()?,
+        })
+    }
+
+    fn parse_minus(&mut self) -> Result<Vec<Token>, String> {
+        self.read_char();
+        let prev_token = self.prev_token.take();
+        Ok(if let Some(prev_token) = prev_token {
+            if prev_token == Token::Assign
+                || prev_token == Token::Semicolon
+                || prev_token == Token::Eq
+                || prev_token == Token::NotEq
+                || prev_token == Token::Minus
+                || prev_token == Token::Plus
+                || prev_token == Token::LBrace
+                || prev_token == Token::LParen
+                || prev_token == Token::Asterisk
+                || prev_token == Token::Slash
+            {
                 if Lexer::is_valid_ident_part(self.ch) {
                     let ident_literal: String = self.read_ident_literal();
-                    vec![lookup_ident(&ident_literal)]
+                    let token = lookup_ident(&ident_literal);
+                    if let Token::Ident(_) = token {
+                        vec![Token::Int(-1), Token::Asterisk, token]
+                    } else {
+                        vec![Token::Minus]
+                    }
                 } else if self.ch.is_numeric() {
-                    let literal: String = self.read_numeric_literal();
+                    let mut literal: String = self.read_numeric_literal();
+                    if literal.chars().any(|c| c != '0' && c != '.') {
+                        literal.insert(0, '-');
+                    }
                     vec![lookup_number(&literal)?]
                 } else {
-                    vec![Token::Illegal(self.ch)]
+                    vec![Token::Minus]
                 }
+            } else {
+                vec![Token::Minus]
             }
-        };
-        if !tokens.is_empty() {
-            let last = tokens.last().unwrap().clone();
-            self.prev_token = Some(last);
-        }
-        Ok(tokens)
+        } else if prev_token.is_none() && self.ch.is_numeric() {
+            let mut literal: String = self.read_numeric_literal();
+            if literal.chars().any(|c| c != '0' && c != '.') {
+                literal.insert(0, '-');
+            }
+            vec![lookup_number(&literal)?]
+        } else {
+            vec![Token::Minus]
+        })
+    }
+
+    fn parse_identifier(&mut self) -> Result<Vec<Token>, String> {
+        Ok(if Lexer::is_valid_ident_part(self.ch) {
+            let ident_literal: String = self.read_ident_literal();
+            vec![lookup_ident(&ident_literal)]
+        } else if self.ch.is_numeric() {
+            let literal: String = self.read_numeric_literal();
+            vec![lookup_number(&literal)?]
+        } else {
+            vec![Token::Illegal(self.ch)]
+        })
     }
 
     fn read_numeric_literal(&mut self) -> String {
@@ -461,9 +469,13 @@ mod test {
             Token::Asterisk,
             Token::Minus,
             Token::LParen,
-            Token::Int(-1), Token::Asterisk, Token::Ident("y".to_string()),
+            Token::Int(-1),
+            Token::Asterisk,
+            Token::Ident("y".to_string()),
             Token::Slash,
-            Token::Int(-1), Token::Asterisk, Token::Ident("x".to_string()),
+            Token::Int(-1),
+            Token::Asterisk,
+            Token::Ident("x".to_string()),
             Token::RParen,
             Token::RBrace,
             Token::Semicolon,
