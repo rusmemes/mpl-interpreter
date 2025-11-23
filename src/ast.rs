@@ -31,7 +31,7 @@ pub struct ReturnStatement {
 
 #[derive(Debug)]
 pub struct ExpressionStatement {
-    token: Token,
+    pub token: Token,
     pub expression: Option<ExpressionNode>,
 }
 
@@ -164,5 +164,34 @@ impl Node for ExpressionStatement {
         } else {
             String::new()
         }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use crate::ast::{ExpressionNode, Identifier, LetStatement, Node, Program, StatementNode};
+    use crate::token::Token;
+
+    #[test]
+    fn test_print_string() {
+        let program = Program {
+            statements: vec![
+                StatementNode::Let(
+                    LetStatement {
+                        token: Token::Let,
+                        identifier: Identifier {
+                            token: Token::Ident("myVar".to_string())
+                        },
+                        value: Some(ExpressionNode::IdentifierNode(
+                            Identifier {
+                                token: Token::Ident("anotherVar".to_string()),
+                            }
+                        ))
+                    }
+                )
+            ]
+        };
+
+        assert_eq!(program.print_string(), "let myVar = anotherVar;");
     }
 }

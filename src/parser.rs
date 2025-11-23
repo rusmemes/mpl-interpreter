@@ -146,6 +146,28 @@ mod test {
         }
     }
 
+    #[test]
+    fn test_identifier_expression() {
+        let input = r#"foobar;"#;
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+        assert_eq!(statements.len(), 1);
+        match &statements[0] {
+            StatementNode::Let(_) => panic!(),
+            StatementNode::Return(_) => panic!(),
+            StatementNode::Expression(expression_statement) => {
+                assert_eq!(expression_statement.token_literal(), "foobar");
+                assert_eq!(expression_statement.print_string(), "foobar;");
+                match &expression_statement.token {
+                    Token::Ident(literal) => assert_eq!(literal, "foobar"),
+                    _ => panic!(),
+                }
+            }
+        }
+    }
+
     fn test_let_statement(expected: &str, actual: &StatementNode) {
         assert_eq!("let", &actual.token_literal());
 
