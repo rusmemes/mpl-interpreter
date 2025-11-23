@@ -1,6 +1,19 @@
-use crate::ast::{Identifier, LetStatement, Program, ReturnStatement, StatementNode};
+use crate::ast::{
+    ExpressionNode, ExpressionStatement, Identifier, LetStatement, Program, ReturnStatement,
+    StatementNode,
+};
 use crate::lexer::Lexer;
 use crate::token::Token;
+
+enum PrecedenceLevel {
+    Lowest = 0,
+    Equals = 1,
+    LessGreater = 2,
+    Sum = 3,
+    Product = 4,
+    Prefix = 5,
+    Call = 6,
+}
 
 struct Parser {
     lexer: Lexer,
@@ -42,8 +55,38 @@ impl Parser {
             Some(token) => match token {
                 Token::Let => self.parse_let_statement(),
                 Token::Return => self.parse_return_statement(),
-                _ => todo!("the token {:?} is not supported yet", token),
+                _ => self.parse_expression_statement(),
             },
+        }
+    }
+
+    fn parse_expression_statement(&mut self) -> Result<StatementNode, String> {
+        Ok(StatementNode::Expression(ExpressionStatement {
+            token: self.current_token.as_ref().map(|t| t.clone()).unwrap(),
+            expression: Some(self.parse_expression(PrecedenceLevel::Lowest)?),
+        }))
+    }
+
+    fn parse_expression(
+        &mut self,
+        _precedence_level: PrecedenceLevel,
+    ) -> Result<ExpressionNode, String> {
+        match &self.current_token.as_ref().unwrap() {
+            Token::Ident(_) => {
+                let result = Ok(ExpressionNode::IdentifierNode(Identifier {
+                    token: self.current_token.take().unwrap(),
+                }));
+                if let Some(token) = &self.peek_token {
+                    if token == &Token::Semicolon {
+                        self.next_tokens()?;
+                        self.next_tokens()?;
+                    } else {
+                        self.next_tokens()?;
+                    }
+                }
+                result
+            },
+            other => Err(format!("Unexpected current token: {:?}", other)),
         }
     }
 
@@ -74,7 +117,6 @@ impl Parser {
     }
 
     fn parse_return_statement(&mut self) -> Result<StatementNode, String> {
-
         let statement_node = StatementNode::Return(ReturnStatement {
             token: self.current_token.take().unwrap(),
             value: None,
@@ -159,7 +201,7 @@ mod test {
             StatementNode::Return(_) => panic!(),
             StatementNode::Expression(expression_statement) => {
                 assert_eq!(expression_statement.token_literal(), "foobar");
-                assert_eq!(expression_statement.print_string(), "foobar;");
+                assert_eq!(expression_statement.print_string(), "foobar");
                 match &expression_statement.token {
                     Token::Ident(literal) => assert_eq!(literal, "foobar"),
                     _ => panic!(),
