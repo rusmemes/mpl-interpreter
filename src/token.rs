@@ -35,11 +35,10 @@ pub enum Token {
 impl Token {
     pub fn literal(&self) -> String {
         match &self {
-            Token::Illegal(literal) => format!("{}", literal),
-            Token::Eof => "Eof".to_string(),
             Token::Ident(literal) => format!("{}", literal),
             Token::Int(literal) => format!("{}", literal),
             Token::Double(literal) => format!("{}", literal),
+            Token::Illegal(literal) => format!("{}", literal),
             Token::Assign => "=".to_string(),
             Token::Plus => "+".to_string(),
             Token::Comma => ",".to_string(),
@@ -63,6 +62,7 @@ impl Token {
             Token::False => "false".to_string(),
             Token::Eq => "==".to_string(),
             Token::NotEq => "!=".to_string(),
+            Token::Eof => "Eof".to_string(),
         }
     }
 }
