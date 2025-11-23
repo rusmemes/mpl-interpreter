@@ -13,6 +13,7 @@ pub struct Program {
 pub enum StatementNode {
     Let(LetStatement),
     Return(ReturnStatement),
+    Expression(ExpressionStatement),
 }
 
 #[derive(Debug)]
@@ -26,6 +27,12 @@ pub struct LetStatement {
 pub struct ReturnStatement {
     pub token: Token,
     pub value: Option<ExpressionNode>,
+}
+
+#[derive(Debug)]
+pub struct ExpressionStatement {
+    token: Token,
+    pub expression: Option<ExpressionNode>,
 }
 
 #[derive(Debug)]
@@ -43,6 +50,7 @@ impl Node for StatementNode {
         match self {
             StatementNode::Let(stmt) => stmt.token_literal(),
             StatementNode::Return(stmt) => stmt.token_literal(),
+            StatementNode::Expression(stmt) => stmt.token_literal(),
         }
     }
 
@@ -50,6 +58,7 @@ impl Node for StatementNode {
         match self {
             StatementNode::Let(stmt) => stmt.print_string(),
             StatementNode::Return(stmt) => stmt.print_string(),
+            StatementNode::Expression(stmt) => stmt.print_string(),
         }
     }
 }
@@ -73,11 +82,12 @@ impl Node for ExpressionNode {
 impl Node for Program {
     fn token_literal(&self) -> String {
         if self.statements.is_empty() {
-            String::from("")
+            String::new()
         } else {
             match &self.statements[0] {
                 StatementNode::Let(stmt) => stmt.token_literal(),
                 StatementNode::Return(stmt) => stmt.token_literal(),
+                StatementNode::Expression(stmt) => stmt.token_literal(),
             }
         }
     }
@@ -95,26 +105,17 @@ impl Node for Program {
 
 impl Node for Identifier {
     fn token_literal(&self) -> String {
-        match &self.token {
-            Token::Ident(name) => name.clone(),
-            _ => panic!(),
-        }
+        self.token.literal()
     }
 
     fn print_string(&self) -> String {
-        match &self.token {
-            Token::Ident(name) => name.clone(),
-            _ => panic!(),
-        }
+        self.token.literal()
     }
 }
 
 impl Node for LetStatement {
     fn token_literal(&self) -> String {
-        match &self.token {
-            Token::Let => "let".to_string(),
-            _ => panic!(),
-        }
+        self.token.literal()
     }
 
     fn print_string(&self) -> String {
@@ -136,10 +137,7 @@ impl Node for LetStatement {
 
 impl Node for ReturnStatement {
     fn token_literal(&self) -> String {
-        match &self.token {
-            Token::Return => "return".to_string(),
-            _ => panic!(),
-        }
+        self.token.literal()
     }
 
     fn print_string(&self) -> String {
@@ -152,5 +150,19 @@ impl Node for ReturnStatement {
         statement.push_str(";");
 
         statement
+    }
+}
+
+impl Node for ExpressionStatement {
+    fn token_literal(&self) -> String {
+        self.token.literal()
+    }
+
+    fn print_string(&self) -> String {
+        if let Some(node) = &self.expression {
+            node.print_string()
+        } else {
+            String::new()
+        }
     }
 }
