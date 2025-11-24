@@ -75,8 +75,16 @@ impl Parser {
             Token::Ident(_) => self.parse_identifier_expr(),
             Token::Int(_) => self.parse_int_expr(),
             Token::Double(_) => self.parse_double_expr(),
+            Token::Bang => self.parse_bang_expr(),
             other => Err(format!("Unexpected current token: {:?}", other)),
         }
+    }
+
+    fn parse_bang_expr(&mut self) -> Result<ExpressionNode, String> {
+        self.next_tokens()?;
+        Ok(ExpressionNode::Bang(Box::new(
+            self.parse_expression(PrecedenceLevel::Prefix)?,
+        )))
     }
 
     fn parse_double_expr(&mut self) -> Result<ExpressionNode, String> {
@@ -288,8 +296,6 @@ mod test {
         let statements = program.statements;
         assert_eq!(statements.len(), 1);
         match &statements[0] {
-            StatementNode::Let(_) => panic!(),
-            StatementNode::Return(_) => panic!(),
             StatementNode::Expression(expression_statement) => {
                 assert_eq!(expression_statement.token_literal(), "foobar");
                 assert_eq!(expression_statement.print_string(), "foobar");
@@ -305,6 +311,46 @@ mod test {
                     _ => panic!(),
                 }
             }
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn test_bang_expression() {
+
+        let input = r#"!foobar;"#;
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+        assert_eq!(statements.len(), 1);
+
+        match &statements[0] {
+            StatementNode::Expression(expression_statement) => {
+
+                assert_eq!(expression_statement.token_literal(), "!");
+                assert_eq!(expression_statement.print_string(), "!foobar");
+                assert_eq!(&expression_statement.token, &Token::Bang);
+
+                match expression_statement.expression.as_ref().unwrap() {
+                    ExpressionNode::Bang(b) => {
+                        assert_eq!(b.token_literal(), "foobar");
+                        assert_eq!(b.print_string(), "foobar");
+
+                        match b.as_ref() {
+                            ExpressionNode::IdentifierNode(Identifier { token }) => {
+                                match token {
+                                    Token::Ident(literal) => assert_eq!(literal, "foobar"),
+                                    _ => panic!(),
+                                }
+                            }
+                            _ => panic!(),
+                        }
+                    }
+                    _ => panic!(),
+                }
+            }
+            _ => panic!(),
         }
     }
 

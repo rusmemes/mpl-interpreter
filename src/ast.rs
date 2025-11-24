@@ -55,6 +55,7 @@ pub enum ExpressionNode {
     IdentifierNode(Identifier),
     Integer(IntegerLiteral),
     Double(DoubleLiteral),
+    Bang(Box<ExpressionNode>),
 }
 
 impl Node for StatementNode {
@@ -81,6 +82,7 @@ impl Node for ExpressionNode {
             ExpressionNode::IdentifierNode(ident) => ident.token_literal(),
             ExpressionNode::Integer(integer) => integer.token_literal(),
             ExpressionNode::Double(double) => double.token_literal(),
+            ExpressionNode::Bang(_) => "!".to_string(),
         }
     }
 
@@ -89,6 +91,7 @@ impl Node for ExpressionNode {
             ExpressionNode::IdentifierNode(ident) => ident.print_string(),
             ExpressionNode::Integer(integer) => integer.print_string(),
             ExpressionNode::Double(double) => double.print_string(),
+            ExpressionNode::Bang(expr) => format!("!{}", expr.print_string()),
         }
     }
 }
