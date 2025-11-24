@@ -1,7 +1,4 @@
-use crate::ast::{
-    ExpressionNode, ExpressionStatement, Identifier, LetStatement, Program, ReturnStatement,
-    StatementNode,
-};
+use crate::ast::{DoubleLiteral, ExpressionNode, ExpressionStatement, Identifier, IntegerLiteral, LetStatement, Program, ReturnStatement, StatementNode};
 use crate::lexer::Lexer;
 use crate::token::Token;
 
@@ -85,7 +82,35 @@ impl Parser {
                     }
                 }
                 result
-            },
+            }
+            Token::Int(_) => {
+                let result = Ok(ExpressionNode::Integer(IntegerLiteral {
+                    token: self.current_token.take().unwrap(),
+                }));
+                if let Some(token) = &self.peek_token {
+                    if token == &Token::Semicolon {
+                        self.next_tokens()?;
+                        self.next_tokens()?;
+                    } else {
+                        self.next_tokens()?;
+                    }
+                }
+                result
+            }
+            Token::Double(_) => {
+                let result = Ok(ExpressionNode::Double(DoubleLiteral {
+                    token: self.current_token.take().unwrap(),
+                }));
+                if let Some(token) = &self.peek_token {
+                    if token == &Token::Semicolon {
+                        self.next_tokens()?;
+                        self.next_tokens()?;
+                    } else {
+                        self.next_tokens()?;
+                    }
+                }
+                result
+            }
             other => Err(format!("Unexpected current token: {:?}", other)),
         }
     }
@@ -141,8 +166,9 @@ impl Parser {
 
 #[cfg(test)]
 mod test {
-    use crate::ast::{Node, StatementNode};
+    use crate::ast::{DoubleLiteral, ExpressionNode, IntegerLiteral, Node, StatementNode};
     use crate::lexer::Lexer;
+    use crate::parser::Identifier;
     use crate::parser::Parser;
     use crate::token::Token;
 
@@ -189,6 +215,62 @@ mod test {
     }
 
     #[test]
+    fn test_integer_literal_expression() {
+        let input = "-42";
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let mut statements = program.statements;
+        assert_eq!(statements.len(), 1);
+        let node = statements.remove(0);
+        assert_eq!("-42", &node.token_literal());
+        match &node {
+            StatementNode::Expression(expression) => {
+                match expression.token {
+                    Token::Int(value) => assert_eq!(value, -42),
+                    _ => panic!(),
+                }
+                match expression.expression.as_ref().unwrap() {
+                    ExpressionNode::Integer(IntegerLiteral { token }) => match token {
+                        Token::Int(value) => assert_eq!(*value, -42),
+                        _ => panic!(),
+                    },
+                    _ => panic!(),
+                }
+            }
+            _ => panic!(),
+        }
+    }
+
+    #[test]
+    fn test_double_literal_expression() {
+        let input = "-2.45";
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let mut statements = program.statements;
+        assert_eq!(statements.len(), 1);
+        let node = statements.remove(0);
+        assert_eq!("-2.45", &node.token_literal());
+        match &node {
+            StatementNode::Expression(expression) => {
+                match expression.token {
+                    Token::Double(value) => assert_eq!(value, -2.45),
+                    _ => panic!(),
+                }
+                match expression.expression.as_ref().unwrap() {
+                    ExpressionNode::Double(DoubleLiteral { token }) => match token {
+                        Token::Double(value) => assert_eq!(*value, -2.45),
+                        _ => panic!(),
+                    },
+                    _ => panic!(),
+                }
+            }
+            _ => panic!(),
+        }
+    }
+
+    #[test]
     fn test_identifier_expression() {
         let input = r#"foobar;"#;
         let lexer = Lexer::new(input);
@@ -204,6 +286,13 @@ mod test {
                 assert_eq!(expression_statement.print_string(), "foobar");
                 match &expression_statement.token {
                     Token::Ident(literal) => assert_eq!(literal, "foobar"),
+                    _ => panic!(),
+                }
+                match expression_statement.expression.as_ref().unwrap() {
+                    ExpressionNode::IdentifierNode(Identifier { token }) => match token {
+                        Token::Ident(literal) => assert_eq!(literal, "foobar"),
+                        _ => panic!(),
+                    },
                     _ => panic!(),
                 }
             }

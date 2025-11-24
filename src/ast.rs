@@ -41,8 +41,20 @@ pub struct Identifier {
 }
 
 #[derive(Debug)]
+pub struct IntegerLiteral {
+    pub token: Token,
+}
+
+#[derive(Debug)]
+pub struct DoubleLiteral {
+    pub token: Token,
+}
+
+#[derive(Debug)]
 pub enum ExpressionNode {
     IdentifierNode(Identifier),
+    Integer(IntegerLiteral),
+    Double(DoubleLiteral),
 }
 
 impl Node for StatementNode {
@@ -63,18 +75,20 @@ impl Node for StatementNode {
     }
 }
 
-
-
 impl Node for ExpressionNode {
     fn token_literal(&self) -> String {
         match self {
             ExpressionNode::IdentifierNode(ident) => ident.token_literal(),
+            ExpressionNode::Integer(integer) => integer.token_literal(),
+            ExpressionNode::Double(double) => double.token_literal(),
         }
     }
 
     fn print_string(&self) -> String {
         match self {
             ExpressionNode::IdentifierNode(ident) => ident.print_string(),
+            ExpressionNode::Integer(integer) => integer.print_string(),
+            ExpressionNode::Double(double) => double.print_string(),
         }
     }
 }
@@ -108,6 +122,24 @@ impl Node for Identifier {
         self.token.literal()
     }
 
+    fn print_string(&self) -> String {
+        self.token.literal()
+    }
+}
+
+impl Node for IntegerLiteral {
+    fn token_literal(&self) -> String {
+        self.token.literal()
+    }
+    fn print_string(&self) -> String {
+        self.token.literal()
+    }
+}
+
+impl Node for DoubleLiteral {
+    fn token_literal(&self) -> String {
+        self.token.literal()
+    }
     fn print_string(&self) -> String {
         self.token.literal()
     }
@@ -175,21 +207,15 @@ mod test {
     #[test]
     fn test_print_string() {
         let program = Program {
-            statements: vec![
-                StatementNode::Let(
-                    LetStatement {
-                        token: Token::Let,
-                        identifier: Identifier {
-                            token: Token::Ident("myVar".to_string())
-                        },
-                        value: Some(ExpressionNode::IdentifierNode(
-                            Identifier {
-                                token: Token::Ident("anotherVar".to_string()),
-                            }
-                        ))
-                    }
-                )
-            ]
+            statements: vec![StatementNode::Let(LetStatement {
+                token: Token::Let,
+                identifier: Identifier {
+                    token: Token::Ident("myVar".to_string()),
+                },
+                value: Some(ExpressionNode::IdentifierNode(Identifier {
+                    token: Token::Ident("anotherVar".to_string()),
+                })),
+            })],
         };
 
         assert_eq!(program.print_string(), "let myVar = anotherVar;");
