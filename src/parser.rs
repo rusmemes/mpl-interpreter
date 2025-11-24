@@ -1,4 +1,7 @@
-use crate::ast::{DoubleLiteral, ExpressionNode, ExpressionStatement, Identifier, IntegerLiteral, LetStatement, Program, ReturnStatement, StatementNode};
+use crate::ast::{
+    DoubleLiteral, ExpressionNode, ExpressionStatement, Identifier, IntegerLiteral, LetStatement,
+    Program, ReturnStatement, StatementNode,
+};
 use crate::lexer::Lexer;
 use crate::token::Token;
 
