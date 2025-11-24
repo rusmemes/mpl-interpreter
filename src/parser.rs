@@ -72,50 +72,56 @@ impl Parser {
         _precedence_level: PrecedenceLevel,
     ) -> Result<ExpressionNode, String> {
         match &self.current_token.as_ref().unwrap() {
-            Token::Ident(_) => {
-                let result = Ok(ExpressionNode::IdentifierNode(Identifier {
-                    token: self.current_token.take().unwrap(),
-                }));
-                if let Some(token) = &self.peek_token {
-                    if token == &Token::Semicolon {
-                        self.next_tokens()?;
-                        self.next_tokens()?;
-                    } else {
-                        self.next_tokens()?;
-                    }
-                }
-                result
-            }
-            Token::Int(_) => {
-                let result = Ok(ExpressionNode::Integer(IntegerLiteral {
-                    token: self.current_token.take().unwrap(),
-                }));
-                if let Some(token) = &self.peek_token {
-                    if token == &Token::Semicolon {
-                        self.next_tokens()?;
-                        self.next_tokens()?;
-                    } else {
-                        self.next_tokens()?;
-                    }
-                }
-                result
-            }
-            Token::Double(_) => {
-                let result = Ok(ExpressionNode::Double(DoubleLiteral {
-                    token: self.current_token.take().unwrap(),
-                }));
-                if let Some(token) = &self.peek_token {
-                    if token == &Token::Semicolon {
-                        self.next_tokens()?;
-                        self.next_tokens()?;
-                    } else {
-                        self.next_tokens()?;
-                    }
-                }
-                result
-            }
+            Token::Ident(_) => self.parse_identifier_expr(),
+            Token::Int(_) => self.parse_int_expr(),
+            Token::Double(_) => self.parse_double_expr(),
             other => Err(format!("Unexpected current token: {:?}", other)),
         }
+    }
+
+    fn parse_double_expr(&mut self) -> Result<ExpressionNode, String> {
+        let result = Ok(ExpressionNode::Double(DoubleLiteral {
+            token: self.current_token.take().unwrap(),
+        }));
+        if let Some(token) = &self.peek_token {
+            if token == &Token::Semicolon {
+                self.next_tokens()?;
+                self.next_tokens()?;
+            } else {
+                self.next_tokens()?;
+            }
+        }
+        result
+    }
+
+    fn parse_int_expr(&mut self) -> Result<ExpressionNode, String> {
+        let result = Ok(ExpressionNode::Integer(IntegerLiteral {
+            token: self.current_token.take().unwrap(),
+        }));
+        if let Some(token) = &self.peek_token {
+            if token == &Token::Semicolon {
+                self.next_tokens()?;
+                self.next_tokens()?;
+            } else {
+                self.next_tokens()?;
+            }
+        }
+        result
+    }
+
+    fn parse_identifier_expr(&mut self) -> Result<ExpressionNode, String> {
+        let result = Ok(ExpressionNode::IdentifierNode(Identifier {
+            token: self.current_token.take().unwrap(),
+        }));
+        if let Some(token) = &self.peek_token {
+            if token == &Token::Semicolon {
+                self.next_tokens()?;
+                self.next_tokens()?;
+            } else {
+                self.next_tokens()?;
+            }
+        }
+        result
     }
 
     fn parse_let_statement(&mut self) -> Result<StatementNode, String> {
