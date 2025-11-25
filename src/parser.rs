@@ -248,10 +248,9 @@ mod test {
                     _ => panic!(),
                 }
                 match expression.expression.as_ref().unwrap() {
-                    ExpressionNode::Integer(IntegerLiteral { token }) => match token {
-                        Token::Int(value) => assert_eq!(*value, -42),
-                        _ => panic!(),
-                    },
+                    ExpressionNode::Integer(IntegerLiteral {
+                        token: Token::Int(value),
+                    }) => assert_eq!(*value, -42),
                     _ => panic!(),
                 }
             }
@@ -276,10 +275,9 @@ mod test {
                     _ => panic!(),
                 }
                 match expression.expression.as_ref().unwrap() {
-                    ExpressionNode::Double(DoubleLiteral { token }) => match token {
-                        Token::Double(value) => assert_eq!(*value, -2.45),
-                        _ => panic!(),
-                    },
+                    ExpressionNode::Double(DoubleLiteral {
+                        token: Token::Double(value),
+                    }) => assert_eq!(*value, -2.45),
                     _ => panic!(),
                 }
             }
@@ -304,10 +302,9 @@ mod test {
                     _ => panic!(),
                 }
                 match expression_statement.expression.as_ref().unwrap() {
-                    ExpressionNode::IdentifierNode(Identifier { token }) => match token {
-                        Token::Ident(literal) => assert_eq!(literal, "foobar"),
-                        _ => panic!(),
-                    },
+                    ExpressionNode::IdentifierNode(Identifier {
+                        token: Token::Ident(literal),
+                    }) => assert_eq!(literal, "foobar"),
                     _ => panic!(),
                 }
             }
@@ -317,7 +314,6 @@ mod test {
 
     #[test]
     fn test_bang_expression() {
-
         let input = r#"!foobar;"#;
         let lexer = Lexer::new(input);
         let mut parser = Parser::new(lexer).unwrap();
@@ -327,7 +323,6 @@ mod test {
 
         match &statements[0] {
             StatementNode::Expression(expression_statement) => {
-
                 assert_eq!(expression_statement.token_literal(), "!");
                 assert_eq!(expression_statement.print_string(), "!foobar");
                 assert_eq!(&expression_statement.token, &Token::Bang);
@@ -338,12 +333,9 @@ mod test {
                         assert_eq!(b.print_string(), "foobar");
 
                         match b.as_ref() {
-                            ExpressionNode::IdentifierNode(Identifier { token }) => {
-                                match token {
-                                    Token::Ident(literal) => assert_eq!(literal, "foobar"),
-                                    _ => panic!(),
-                                }
-                            }
+                            ExpressionNode::IdentifierNode(Identifier {
+                                token: Token::Ident(literal),
+                            }) => assert_eq!(literal, "foobar"),
                             _ => panic!(),
                         }
                     }
