@@ -224,7 +224,7 @@ mod test {
         assert_eq!(statements.len(), 3);
 
         for node in statements {
-            assert_eq!("return;", &node.print_string());
+            assert_eq!("return;", &node.to_string());
         }
     }
 
@@ -237,7 +237,7 @@ mod test {
         let mut statements = program.statements;
         assert_eq!(statements.len(), 1);
         let node = statements.remove(0);
-        assert_eq!("-42", &node.print_string());
+        assert_eq!("-42", &node.to_string());
         match &node {
             StatementNode::Expression(expression) => {
                 match expression.expression.as_ref().unwrap() {
@@ -260,7 +260,7 @@ mod test {
         let mut statements = program.statements;
         assert_eq!(statements.len(), 1);
         let node = statements.remove(0);
-        assert_eq!("-2.45", &node.print_string());
+        assert_eq!("-2.45", &node.to_string());
         match &node {
             StatementNode::Expression(expression) => {
                 match expression.expression.as_ref().unwrap() {
@@ -284,7 +284,7 @@ mod test {
         assert_eq!(statements.len(), 1);
         match &statements[0] {
             StatementNode::Expression(expression_statement) => {
-                assert_eq!(expression_statement.print_string(), "foobar");
+                assert_eq!(expression_statement.to_string(), "foobar");
                 match expression_statement.expression.as_ref().unwrap() {
                     ExpressionNode::IdentifierNode(Identifier {
                         token: Token::Ident(literal),
@@ -307,11 +307,11 @@ mod test {
 
         match &statements[0] {
             StatementNode::Expression(expression_statement) => {
-                assert_eq!(expression_statement.print_string(), "!foobar");
+                assert_eq!(expression_statement.to_string(), "!foobar");
 
                 match expression_statement.expression.as_ref().unwrap() {
                     ExpressionNode::Bang(b) => {
-                        assert_eq!(b.print_string(), "foobar");
+                        assert_eq!(b.to_string(), "foobar");
 
                         match b.as_ref() {
                             ExpressionNode::IdentifierNode(Identifier {
