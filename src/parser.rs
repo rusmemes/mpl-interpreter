@@ -62,7 +62,6 @@ impl Parser {
 
     fn parse_expression_statement(&mut self) -> Result<StatementNode, String> {
         Ok(StatementNode::Expression(ExpressionStatement {
-            token: self.current_token.as_ref().map(|t| t.clone()).unwrap(),
             expression: Some(self.parse_expression(PrecedenceLevel::Lowest)?),
         }))
     }
@@ -139,7 +138,6 @@ impl Parser {
                 identifier: Identifier {
                     token: self.peek_token.take().unwrap(),
                 },
-                token: self.current_token.take().unwrap(),
             });
 
             self.next_tokens()?;
@@ -160,7 +158,6 @@ impl Parser {
 
     fn parse_return_statement(&mut self) -> Result<StatementNode, String> {
         let statement_node = StatementNode::Return(ReturnStatement {
-            token: self.current_token.take().unwrap(),
             value: None,
         });
 
@@ -227,7 +224,7 @@ mod test {
         assert_eq!(statements.len(), 3);
 
         for node in statements {
-            assert_eq!("return", &node.token_literal());
+            assert_eq!("return;", &node.print_string());
         }
     }
 
@@ -240,13 +237,9 @@ mod test {
         let mut statements = program.statements;
         assert_eq!(statements.len(), 1);
         let node = statements.remove(0);
-        assert_eq!("-42", &node.token_literal());
+        assert_eq!("-42", &node.print_string());
         match &node {
             StatementNode::Expression(expression) => {
-                match expression.token {
-                    Token::Int(value) => assert_eq!(value, -42),
-                    _ => panic!(),
-                }
                 match expression.expression.as_ref().unwrap() {
                     ExpressionNode::Integer(IntegerLiteral {
                         token: Token::Int(value),
@@ -267,13 +260,9 @@ mod test {
         let mut statements = program.statements;
         assert_eq!(statements.len(), 1);
         let node = statements.remove(0);
-        assert_eq!("-2.45", &node.token_literal());
+        assert_eq!("-2.45", &node.print_string());
         match &node {
             StatementNode::Expression(expression) => {
-                match expression.token {
-                    Token::Double(value) => assert_eq!(value, -2.45),
-                    _ => panic!(),
-                }
                 match expression.expression.as_ref().unwrap() {
                     ExpressionNode::Double(DoubleLiteral {
                         token: Token::Double(value),
@@ -295,12 +284,7 @@ mod test {
         assert_eq!(statements.len(), 1);
         match &statements[0] {
             StatementNode::Expression(expression_statement) => {
-                assert_eq!(expression_statement.token_literal(), "foobar");
                 assert_eq!(expression_statement.print_string(), "foobar");
-                match &expression_statement.token {
-                    Token::Ident(literal) => assert_eq!(literal, "foobar"),
-                    _ => panic!(),
-                }
                 match expression_statement.expression.as_ref().unwrap() {
                     ExpressionNode::IdentifierNode(Identifier {
                         token: Token::Ident(literal),
@@ -323,13 +307,10 @@ mod test {
 
         match &statements[0] {
             StatementNode::Expression(expression_statement) => {
-                assert_eq!(expression_statement.token_literal(), "!");
                 assert_eq!(expression_statement.print_string(), "!foobar");
-                assert_eq!(&expression_statement.token, &Token::Bang);
 
                 match expression_statement.expression.as_ref().unwrap() {
                     ExpressionNode::Bang(b) => {
-                        assert_eq!(b.token_literal(), "foobar");
                         assert_eq!(b.print_string(), "foobar");
 
                         match b.as_ref() {
@@ -347,8 +328,6 @@ mod test {
     }
 
     fn test_let_statement(expected: &str, actual: &StatementNode) {
-        assert_eq!("let", &actual.token_literal());
-
         match actual {
             StatementNode::Let(stmt) => {
                 let token = &stmt.identifier.token;

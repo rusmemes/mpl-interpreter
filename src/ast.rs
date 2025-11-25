@@ -1,7 +1,6 @@
 use crate::token::Token;
 
 pub trait Node {
-    fn token_literal(&self) -> String;
     fn print_string(&self) -> String;
 }
 
@@ -18,20 +17,17 @@ pub enum StatementNode {
 
 #[derive(Debug)]
 pub struct LetStatement {
-    pub token: Token,
     pub identifier: Identifier,
     pub value: Option<ExpressionNode>,
 }
 
 #[derive(Debug)]
 pub struct ReturnStatement {
-    pub token: Token,
     pub value: Option<ExpressionNode>,
 }
 
 #[derive(Debug)]
 pub struct ExpressionStatement {
-    pub token: Token,
     pub expression: Option<ExpressionNode>,
 }
 
@@ -59,13 +55,6 @@ pub enum ExpressionNode {
 }
 
 impl Node for StatementNode {
-    fn token_literal(&self) -> String {
-        match self {
-            StatementNode::Let(stmt) => stmt.token_literal(),
-            StatementNode::Return(stmt) => stmt.token_literal(),
-            StatementNode::Expression(stmt) => stmt.token_literal(),
-        }
-    }
 
     fn print_string(&self) -> String {
         match self {
@@ -77,14 +66,6 @@ impl Node for StatementNode {
 }
 
 impl Node for ExpressionNode {
-    fn token_literal(&self) -> String {
-        match self {
-            ExpressionNode::IdentifierNode(ident) => ident.token_literal(),
-            ExpressionNode::Integer(integer) => integer.token_literal(),
-            ExpressionNode::Double(double) => double.token_literal(),
-            ExpressionNode::Bang(_) => "!".to_string(),
-        }
-    }
 
     fn print_string(&self) -> String {
         match self {
@@ -97,17 +78,6 @@ impl Node for ExpressionNode {
 }
 
 impl Node for Program {
-    fn token_literal(&self) -> String {
-        if self.statements.is_empty() {
-            String::new()
-        } else {
-            match &self.statements[0] {
-                StatementNode::Let(stmt) => stmt.token_literal(),
-                StatementNode::Return(stmt) => stmt.token_literal(),
-                StatementNode::Expression(stmt) => stmt.token_literal(),
-            }
-        }
-    }
 
     fn print_string(&self) -> String {
         let mut string = String::new();
@@ -121,9 +91,6 @@ impl Node for Program {
 }
 
 impl Node for Identifier {
-    fn token_literal(&self) -> String {
-        self.token.literal()
-    }
 
     fn print_string(&self) -> String {
         self.token.literal()
@@ -131,32 +98,25 @@ impl Node for Identifier {
 }
 
 impl Node for IntegerLiteral {
-    fn token_literal(&self) -> String {
-        self.token.literal()
-    }
+
     fn print_string(&self) -> String {
         self.token.literal()
     }
 }
 
 impl Node for DoubleLiteral {
-    fn token_literal(&self) -> String {
-        self.token.literal()
-    }
+
     fn print_string(&self) -> String {
         self.token.literal()
     }
 }
 
 impl Node for LetStatement {
-    fn token_literal(&self) -> String {
-        self.token.literal()
-    }
 
     fn print_string(&self) -> String {
         let mut statement = format!(
             "{} {}",
-            self.token_literal(),
+            Token::Let.literal(),
             self.identifier.print_string()
         );
 
@@ -171,12 +131,9 @@ impl Node for LetStatement {
 }
 
 impl Node for ReturnStatement {
-    fn token_literal(&self) -> String {
-        self.token.literal()
-    }
 
     fn print_string(&self) -> String {
-        let mut statement = self.token_literal();
+        let mut statement = Token::Return.literal();
 
         if let Some(value) = &self.value {
             statement.push_str(&format!(" {}", value.print_string()));
@@ -189,9 +146,6 @@ impl Node for ReturnStatement {
 }
 
 impl Node for ExpressionStatement {
-    fn token_literal(&self) -> String {
-        self.token.literal()
-    }
 
     fn print_string(&self) -> String {
         if let Some(node) = &self.expression {
@@ -211,7 +165,6 @@ mod test {
     fn test_print_string() {
         let program = Program {
             statements: vec![StatementNode::Let(LetStatement {
-                token: Token::Let,
                 identifier: Identifier {
                     token: Token::Ident("myVar".to_string()),
                 },
