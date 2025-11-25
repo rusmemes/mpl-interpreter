@@ -1,6 +1,4 @@
-use crate::ast::{
-    ExpressionNode, ExpressionStatement, LetStatement, Program, ReturnStatement, StatementNode,
-};
+use crate::ast::{ExpressionNode, Program, StatementNode};
 use crate::lexer::Lexer;
 use crate::token::Token;
 
@@ -76,9 +74,9 @@ impl Parser {
     }
 
     fn parse_expression_statement(&mut self) -> Result<StatementNode, String> {
-        Ok(StatementNode::Expression(ExpressionStatement {
-            expression: Some(self.parse_expression(PrecedenceLevel::Lowest)?),
-        }))
+        Ok(StatementNode::Expression(Some(
+            self.parse_expression(PrecedenceLevel::Lowest)?,
+        )))
     }
 
     fn parse_expression(
@@ -86,7 +84,7 @@ impl Parser {
         _precedence_level: PrecedenceLevel,
     ) -> Result<ExpressionNode, String> {
         match &self.current_token.as_ref().unwrap() {
-            Token::Ident(_) => self.just_token_wrapper(ExpressionNode::IdentifierNode),
+            Token::Ident(_) => self.just_token_wrapper(ExpressionNode::Identifier),
             Token::Int(_) => self.just_token_wrapper(ExpressionNode::Integer),
             Token::Double(_) => self.just_token_wrapper(ExpressionNode::Double),
             Token::Bang => self.parse_bang_expr(),
@@ -119,10 +117,7 @@ impl Parser {
 
     fn parse_let_statement(&mut self) -> Result<StatementNode, String> {
         if let Some(Token::Ident(_)) = &self.peek_token {
-            let statement_node = StatementNode::Let(LetStatement {
-                value: None,
-                identifier: self.peek_token.take().unwrap(),
-            });
+            let statement_node = StatementNode::Let(self.peek_token.take().unwrap(), None);
 
             self.next_tokens()?;
             if let Some(Token::Assign) = &self.peek_token {
@@ -141,7 +136,7 @@ impl Parser {
     }
 
     fn parse_return_statement(&mut self) -> Result<StatementNode, String> {
-        let statement_node = StatementNode::Return(ReturnStatement { value: None });
+        let statement_node = StatementNode::Return(None);
 
         self.next_tokens()?;
         while !self.curr_token_is(&Token::Semicolon) && !self.curr_token_is(&Token::Eof) {
@@ -234,11 +229,8 @@ mod test {
         let node = statements.remove(0);
         assert_eq!("-42", &node.to_string());
         match &node {
-            StatementNode::Expression(expression) => {
-                match expression.expression.as_ref().unwrap() {
-                    ExpressionNode::Integer(Token::Int(value)) => assert_eq!(*value, -42),
-                    _ => panic!(),
-                }
+            StatementNode::Expression(Some(ExpressionNode::Integer(Token::Int(value)))) => {
+                assert_eq!(*value, -42)
             }
             _ => panic!(),
         }
@@ -255,11 +247,8 @@ mod test {
         let node = statements.remove(0);
         assert_eq!("-2.45", &node.to_string());
         match &node {
-            StatementNode::Expression(expression) => {
-                match expression.expression.as_ref().unwrap() {
-                    ExpressionNode::Double(Token::Double(value)) => assert_eq!(*value, -2.45),
-                    _ => panic!(),
-                }
+            StatementNode::Expression(Some(ExpressionNode::Double(Token::Double(value)))) => {
+                assert_eq!(*value, -2.45)
             }
             _ => panic!(),
         }
@@ -274,14 +263,8 @@ mod test {
         let statements = program.statements;
         assert_eq!(statements.len(), 1);
         match &statements[0] {
-            StatementNode::Expression(expression_statement) => {
-                assert_eq!(expression_statement.to_string(), "foobar");
-                match expression_statement.expression.as_ref().unwrap() {
-                    ExpressionNode::IdentifierNode(Token::Ident(literal)) => {
-                        assert_eq!(literal, "foobar")
-                    }
-                    _ => panic!(),
-                }
+            StatementNode::Expression(Some(ExpressionNode::Identifier(Token::Ident(literal)))) => {
+                assert_eq!(literal, "foobar")
             }
             _ => panic!(),
         }
@@ -297,38 +280,23 @@ mod test {
         assert_eq!(statements.len(), 1);
 
         match &statements[0] {
-            StatementNode::Expression(expression_statement) => {
-                assert_eq!(expression_statement.to_string(), "!foobar");
+            StatementNode::Expression(Some(ExpressionNode::Bang(b))) => {
+                assert_eq!(b.to_string(), "foobar");
 
-                match expression_statement.expression.as_ref().unwrap() {
-                    ExpressionNode::Bang(b) => {
-                        assert_eq!(b.to_string(), "foobar");
-
-                        match b.as_ref() {
-                            ExpressionNode::IdentifierNode(Token::Ident(literal)) => {
-                                assert_eq!(literal, "foobar")
-                            }
-                            _ => panic!(),
-                        }
+                match b.as_ref() {
+                    ExpressionNode::Identifier(Token::Ident(literal)) => {
+                        assert_eq!(literal, "foobar")
                     }
                     _ => panic!(),
                 }
-            }
+            },
             _ => panic!(),
         }
     }
 
     fn test_let_statement(expected: &str, actual: &StatementNode) {
         match actual {
-            StatementNode::Let(stmt) => {
-                let token = &stmt.identifier;
-                match token {
-                    Token::Ident(actual) => {
-                        assert_eq!(expected, actual);
-                    }
-                    other => panic!("Expected ident, got {:?}", other),
-                }
-            }
+            StatementNode::Let(Token::Ident(actual), _) => assert_eq!(expected, actual),
             other => panic!("expected StatementNode::Let but got {:?}", other),
         }
     }
