@@ -1,5 +1,5 @@
 use crate::token::Token;
-use std::fmt::{Debug};
+use std::fmt::Debug;
 
 pub trait Node {
     fn to_string(&self) -> String;
@@ -18,7 +18,7 @@ pub enum StatementNode {
 
 #[derive(Debug)]
 pub struct LetStatement {
-    pub identifier: Identifier,
+    pub identifier: Token,
     pub value: Option<ExpressionNode>,
 }
 
@@ -33,26 +33,12 @@ pub struct ExpressionStatement {
 }
 
 #[derive(Debug)]
-pub struct Identifier {
-    pub token: Token,
-}
-
-#[derive(Debug)]
-pub struct IntegerLiteral {
-    pub token: Token,
-}
-
-#[derive(Debug)]
-pub struct DoubleLiteral {
-    pub token: Token,
-}
-
-#[derive(Debug)]
 pub enum ExpressionNode {
-    IdentifierNode(Identifier),
-    Integer(IntegerLiteral),
-    Double(DoubleLiteral),
+    IdentifierNode(Token),
+    Integer(Token),
+    Double(Token),
     Bang(Box<ExpressionNode>),
+    Infix(Box<ExpressionNode>, Token, Box<ExpressionNode>),
 }
 
 impl Node for StatementNode {
@@ -68,10 +54,16 @@ impl Node for StatementNode {
 impl Node for ExpressionNode {
     fn to_string(&self) -> String {
         match self {
-            ExpressionNode::IdentifierNode(ident) => ident.to_string(),
-            ExpressionNode::Integer(integer) => integer.to_string(),
-            ExpressionNode::Double(double) => double.to_string(),
+            ExpressionNode::IdentifierNode(ident) => ident.literal(),
+            ExpressionNode::Integer(integer) => integer.literal(),
+            ExpressionNode::Double(double) => double.literal(),
             ExpressionNode::Bang(expr) => format!("!{}", expr.to_string()),
+            ExpressionNode::Infix(left, operand, right) => format!(
+                "{} {} {}",
+                left.to_string(),
+                operand.literal(),
+                right.to_string()
+            ),
         }
     }
 }
@@ -88,31 +80,9 @@ impl Node for Program {
     }
 }
 
-impl Node for Identifier {
-    fn to_string(&self) -> String {
-        self.token.literal()
-    }
-}
-
-impl Node for IntegerLiteral {
-    fn to_string(&self) -> String {
-        self.token.literal()
-    }
-}
-
-impl Node for DoubleLiteral {
-    fn to_string(&self) -> String {
-        self.token.literal()
-    }
-}
-
 impl Node for LetStatement {
     fn to_string(&self) -> String {
-        let mut statement = format!(
-            "{} {}",
-            Token::Let.literal(),
-            self.identifier.to_string()
-        );
+        let mut statement = format!("{} {}", Token::Let.literal(), self.identifier.literal());
 
         if let Some(value) = &self.value {
             statement.push_str(&format!(" = {}", value.to_string()));
@@ -150,19 +120,17 @@ impl Node for ExpressionStatement {
 
 #[cfg(test)]
 mod test {
-    use crate::ast::{ExpressionNode, Identifier, LetStatement, Node, Program, StatementNode};
+    use crate::ast::{ExpressionNode, LetStatement, Node, Program, StatementNode};
     use crate::token::Token;
 
     #[test]
     fn test_print_string() {
         let program = Program {
             statements: vec![StatementNode::Let(LetStatement {
-                identifier: Identifier {
-                    token: Token::Ident("myVar".to_string()),
-                },
-                value: Some(ExpressionNode::IdentifierNode(Identifier {
-                    token: Token::Ident("anotherVar".to_string()),
-                })),
+                identifier: Token::Ident("myVar".to_string()),
+                value: Some(ExpressionNode::IdentifierNode(Token::Ident(
+                    "anotherVar".to_string(),
+                ))),
             })],
         };
 

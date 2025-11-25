@@ -1,6 +1,5 @@
 use crate::ast::{
-    DoubleLiteral, ExpressionNode, ExpressionStatement, Identifier, IntegerLiteral, LetStatement,
-    Program, ReturnStatement, StatementNode,
+    ExpressionNode, ExpressionStatement, LetStatement, Program, ReturnStatement, StatementNode,
 };
 use crate::lexer::Lexer;
 use crate::token::Token;
@@ -13,6 +12,22 @@ enum PrecedenceLevel {
     Product = 4,
     Prefix = 5,
     Call = 6,
+}
+
+impl PrecedenceLevel {
+    fn by(token: &Token) -> PrecedenceLevel {
+        match token {
+            Token::Plus => PrecedenceLevel::Sum,
+            Token::Minus => PrecedenceLevel::Sum,
+            Token::Asterisk => PrecedenceLevel::Product,
+            Token::Slash => PrecedenceLevel::Product,
+            Token::Lt => PrecedenceLevel::LessGreater,
+            Token::Gt => PrecedenceLevel::LessGreater,
+            Token::Eq => PrecedenceLevel::Equals,
+            Token::NotEq => PrecedenceLevel::Equals,
+            _ => PrecedenceLevel::Lowest,
+        }
+    }
 }
 
 struct Parser {
@@ -71,12 +86,28 @@ impl Parser {
         _precedence_level: PrecedenceLevel,
     ) -> Result<ExpressionNode, String> {
         match &self.current_token.as_ref().unwrap() {
-            Token::Ident(_) => self.parse_identifier_expr(),
-            Token::Int(_) => self.parse_int_expr(),
-            Token::Double(_) => self.parse_double_expr(),
+            Token::Ident(_) => self.just_token_wrapper(ExpressionNode::IdentifierNode),
+            Token::Int(_) => self.just_token_wrapper(ExpressionNode::Integer),
+            Token::Double(_) => self.just_token_wrapper(ExpressionNode::Double),
             Token::Bang => self.parse_bang_expr(),
             other => Err(format!("Unexpected current token: {:?}", other)),
         }
+    }
+
+    fn just_token_wrapper(
+        &mut self,
+        wrapper: fn(token: Token) -> ExpressionNode,
+    ) -> Result<ExpressionNode, String> {
+        let result = Ok(wrapper(self.current_token.take().unwrap()));
+        if let Some(token) = &self.peek_token {
+            if token == &Token::Semicolon {
+                self.next_tokens()?;
+                self.next_tokens()?;
+            } else {
+                self.next_tokens()?;
+            }
+        }
+        result
     }
 
     fn parse_bang_expr(&mut self) -> Result<ExpressionNode, String> {
@@ -86,58 +117,11 @@ impl Parser {
         )))
     }
 
-    fn parse_double_expr(&mut self) -> Result<ExpressionNode, String> {
-        let result = Ok(ExpressionNode::Double(DoubleLiteral {
-            token: self.current_token.take().unwrap(),
-        }));
-        if let Some(token) = &self.peek_token {
-            if token == &Token::Semicolon {
-                self.next_tokens()?;
-                self.next_tokens()?;
-            } else {
-                self.next_tokens()?;
-            }
-        }
-        result
-    }
-
-    fn parse_int_expr(&mut self) -> Result<ExpressionNode, String> {
-        let result = Ok(ExpressionNode::Integer(IntegerLiteral {
-            token: self.current_token.take().unwrap(),
-        }));
-        if let Some(token) = &self.peek_token {
-            if token == &Token::Semicolon {
-                self.next_tokens()?;
-                self.next_tokens()?;
-            } else {
-                self.next_tokens()?;
-            }
-        }
-        result
-    }
-
-    fn parse_identifier_expr(&mut self) -> Result<ExpressionNode, String> {
-        let result = Ok(ExpressionNode::IdentifierNode(Identifier {
-            token: self.current_token.take().unwrap(),
-        }));
-        if let Some(token) = &self.peek_token {
-            if token == &Token::Semicolon {
-                self.next_tokens()?;
-                self.next_tokens()?;
-            } else {
-                self.next_tokens()?;
-            }
-        }
-        result
-    }
-
     fn parse_let_statement(&mut self) -> Result<StatementNode, String> {
         if let Some(Token::Ident(_)) = &self.peek_token {
             let statement_node = StatementNode::Let(LetStatement {
                 value: None,
-                identifier: Identifier {
-                    token: self.peek_token.take().unwrap(),
-                },
+                identifier: self.peek_token.take().unwrap(),
             });
 
             self.next_tokens()?;
@@ -157,9 +141,7 @@ impl Parser {
     }
 
     fn parse_return_statement(&mut self) -> Result<StatementNode, String> {
-        let statement_node = StatementNode::Return(ReturnStatement {
-            value: None,
-        });
+        let statement_node = StatementNode::Return(ReturnStatement { value: None });
 
         self.next_tokens()?;
         while !self.curr_token_is(&Token::Semicolon) && !self.curr_token_is(&Token::Eof) {
@@ -176,13 +158,26 @@ impl Parser {
             false
         }
     }
+
+    fn peek_precedence(&self) -> PrecedenceLevel {
+        self.peek_token
+            .as_ref()
+            .map(PrecedenceLevel::by)
+            .unwrap_or(PrecedenceLevel::Lowest)
+    }
+
+    fn curr_precedence(&self) -> PrecedenceLevel {
+        self.current_token
+            .as_ref()
+            .map(PrecedenceLevel::by)
+            .unwrap_or(PrecedenceLevel::Lowest)
+    }
 }
 
 #[cfg(test)]
 mod test {
-    use crate::ast::{DoubleLiteral, ExpressionNode, IntegerLiteral, Node, StatementNode};
+    use crate::ast::{ExpressionNode, Node, StatementNode};
     use crate::lexer::Lexer;
-    use crate::parser::Identifier;
     use crate::parser::Parser;
     use crate::token::Token;
 
@@ -241,9 +236,7 @@ mod test {
         match &node {
             StatementNode::Expression(expression) => {
                 match expression.expression.as_ref().unwrap() {
-                    ExpressionNode::Integer(IntegerLiteral {
-                        token: Token::Int(value),
-                    }) => assert_eq!(*value, -42),
+                    ExpressionNode::Integer(Token::Int(value)) => assert_eq!(*value, -42),
                     _ => panic!(),
                 }
             }
@@ -264,9 +257,7 @@ mod test {
         match &node {
             StatementNode::Expression(expression) => {
                 match expression.expression.as_ref().unwrap() {
-                    ExpressionNode::Double(DoubleLiteral {
-                        token: Token::Double(value),
-                    }) => assert_eq!(*value, -2.45),
+                    ExpressionNode::Double(Token::Double(value)) => assert_eq!(*value, -2.45),
                     _ => panic!(),
                 }
             }
@@ -286,9 +277,9 @@ mod test {
             StatementNode::Expression(expression_statement) => {
                 assert_eq!(expression_statement.to_string(), "foobar");
                 match expression_statement.expression.as_ref().unwrap() {
-                    ExpressionNode::IdentifierNode(Identifier {
-                        token: Token::Ident(literal),
-                    }) => assert_eq!(literal, "foobar"),
+                    ExpressionNode::IdentifierNode(Token::Ident(literal)) => {
+                        assert_eq!(literal, "foobar")
+                    }
                     _ => panic!(),
                 }
             }
@@ -314,9 +305,9 @@ mod test {
                         assert_eq!(b.to_string(), "foobar");
 
                         match b.as_ref() {
-                            ExpressionNode::IdentifierNode(Identifier {
-                                token: Token::Ident(literal),
-                            }) => assert_eq!(literal, "foobar"),
+                            ExpressionNode::IdentifierNode(Token::Ident(literal)) => {
+                                assert_eq!(literal, "foobar")
+                            }
                             _ => panic!(),
                         }
                     }
@@ -330,7 +321,7 @@ mod test {
     fn test_let_statement(expected: &str, actual: &StatementNode) {
         match actual {
             StatementNode::Let(stmt) => {
-                let token = &stmt.identifier.token;
+                let token = &stmt.identifier;
                 match token {
                     Token::Ident(actual) => {
                         assert_eq!(expected, actual);
