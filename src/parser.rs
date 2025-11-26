@@ -344,7 +344,7 @@ mod test {
         5 > 4 == 3 < 4;
         5 < 4 != 3 > 4;
         3 + 4 * 5 == 3 * 1 + 4 * 5;
-        ;
+        5 + 4 * 3
         "#;
 
         let lexer = Lexer::new(input);
@@ -352,7 +352,7 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 13);
+        assert_eq!(statements.len(), 14);
         assert_eq!(&statements[0].to_string(), "(1 + (2 * 3))");
         assert_eq!(&statements[1].to_string(), "(4 + (5 * 6))");
         assert_eq!(&statements[2].to_string(), "((-1 * a) * b)");
@@ -366,6 +366,7 @@ mod test {
         assert_eq!(&statements[10].to_string(), "((5 > 4) == (3 < 4))");
         assert_eq!(&statements[11].to_string(), "((5 < 4) != (3 > 4))");
         assert_eq!(&statements[12].to_string(), "((3 + (4 * 5)) == ((3 * 1) + (4 * 5)))");
+        assert_eq!(&statements[13].to_string(), "(5 + (4 * 3))");
     }
 
     fn test_let_statement(expected: &str, actual: &StatementNode) {
