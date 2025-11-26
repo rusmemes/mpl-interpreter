@@ -1,7 +1,6 @@
 use crate::ast::{ExpressionNode, Program, StatementNode};
 use crate::lexer::Lexer;
 use crate::token::Token;
-use std::rc::Rc;
 
 #[derive(Clone, Copy)]
 enum PrecedenceLevel {
