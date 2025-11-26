@@ -228,7 +228,10 @@ mod test {
         let expected = vec!["x", "y", "foobar"];
         for (id, node) in statements.iter().enumerate() {
             let identifier = expected[id];
-            test_let_statement(identifier, node);
+            match node {
+                StatementNode::Let(Token::Ident(actual), _) => assert_eq!(identifier, actual),
+                other => panic!("expected StatementNode::Let but got {:?}", other),
+            }
         }
     }
 
@@ -367,12 +370,5 @@ mod test {
         assert_eq!(&statements[11].to_string(), "((5 < 4) != (3 > 4))");
         assert_eq!(&statements[12].to_string(), "((3 + (4 * 5)) == ((3 * 1) + (4 * 5)))");
         assert_eq!(&statements[13].to_string(), "(5 + (4 * 3))");
-    }
-
-    fn test_let_statement(expected: &str, actual: &StatementNode) {
-        match actual {
-            StatementNode::Let(Token::Ident(actual), _) => assert_eq!(expected, actual),
-            other => panic!("expected StatementNode::Let but got {:?}", other),
-        }
     }
 }
