@@ -152,6 +152,7 @@ impl Lexer {
                 || prev_token == Token::LParen
                 || prev_token == Token::Asterisk
                 || prev_token == Token::Slash
+                || prev_token == Token::Bang
             {
                 if Lexer::is_valid_ident_part(self.ch) {
                     let ident_literal: String = self.read_ident_literal();
@@ -231,6 +232,7 @@ mod test {
     #[test]
     fn test_next_token() {
         let input = r#"
+        !-a;
         let five_point_1 = 5.1;
         let ten = 10;
 
@@ -274,6 +276,11 @@ mod test {
         "#;
 
         let expected: Vec<Token> = vec![
+            Token::Bang,
+            Token::Int(-1),
+            Token::Asterisk,
+            Token::Ident("a".to_string()),
+            Token::Semicolon,
             Token::Let,
             Token::Ident("five_point_1".to_string()),
             Token::Assign,

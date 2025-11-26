@@ -67,9 +67,9 @@ impl Node for ExpressionNode {
             ExpressionNode::Identifier(ident) => ident.literal(),
             ExpressionNode::Integer(integer) => integer.literal(),
             ExpressionNode::Double(double) => double.literal(),
-            ExpressionNode::Bang(expr) => format!("!{}", expr.to_string()),
+            ExpressionNode::Bang(expr) => format!("!({})", expr.to_string()),
             ExpressionNode::Expression(left, operand, right) => format!(
-                "{} {} {}",
+                "({} {} {})",
                 left.to_string(),
                 operand.literal(),
                 right.to_string()

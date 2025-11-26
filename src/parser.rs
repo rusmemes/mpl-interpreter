@@ -1,7 +1,9 @@
 use crate::ast::{ExpressionNode, Program, StatementNode};
 use crate::lexer::Lexer;
 use crate::token::Token;
+use std::rc::Rc;
 
+#[derive(Clone, Copy)]
 enum PrecedenceLevel {
     Lowest = 0,
     Equals = 1,
@@ -74,38 +76,62 @@ impl Parser {
     }
 
     fn parse_expression_statement(&mut self) -> Result<StatementNode, String> {
-        Ok(StatementNode::Expression(Some(
+        let result = Ok(StatementNode::Expression(Some(
             self.parse_expression(PrecedenceLevel::Lowest)?,
-        )))
+        )));
+
+        while let None = self.current_token {
+            self.next_tokens()?;
+        }
+
+        while self.curr_token_is(&Token::Semicolon)
+            || self.peek_token_is(&Token::Semicolon) {
+            self.next_tokens()?;
+        }
+
+        result
     }
 
     fn parse_expression(
         &mut self,
-        _precedence_level: PrecedenceLevel,
+        precedence_level: PrecedenceLevel,
     ) -> Result<ExpressionNode, String> {
-        match &self.current_token.as_ref().unwrap() {
+
+        let mut left = match &self.current_token.as_ref().unwrap() {
             Token::Ident(_) => self.just_token_wrapper(ExpressionNode::Identifier),
             Token::Int(_) => self.just_token_wrapper(ExpressionNode::Integer),
             Token::Double(_) => self.just_token_wrapper(ExpressionNode::Double),
             Token::Bang => self.parse_bang_expr(),
             other => Err(format!("Unexpected current token: {:?}", other)),
+        }?;
+
+        while !self.peek_token_is(&Token::Semicolon)
+            && (precedence_level as u8) < (self.peek_precedence() as u8)
+        {
+            left = self.parse_infix_expression(left)?;
         }
+
+        Ok(left)
+    }
+
+    fn parse_infix_expression(&mut self, left: ExpressionNode) -> Result<ExpressionNode, String> {
+        self.next_tokens()?;
+        let precedence = self.curr_precedence();
+        let operator = self.current_token.take().unwrap();
+        self.next_tokens()?;
+        let right = self.parse_expression(precedence)?;
+        Ok(ExpressionNode::Expression(
+            Box::new(left),
+            operator,
+            Box::new(right),
+        ))
     }
 
     fn just_token_wrapper(
         &mut self,
         wrapper: fn(token: Token) -> ExpressionNode,
     ) -> Result<ExpressionNode, String> {
-        let result = Ok(wrapper(self.current_token.take().unwrap()));
-        if let Some(token) = &self.peek_token {
-            if token == &Token::Semicolon {
-                self.next_tokens()?;
-                self.next_tokens()?;
-            } else {
-                self.next_tokens()?;
-            }
-        }
-        result
+        Ok(wrapper(self.current_token.take().unwrap()))
     }
 
     fn parse_bang_expr(&mut self) -> Result<ExpressionNode, String> {
@@ -148,6 +174,14 @@ impl Parser {
 
     fn curr_token_is(&self, expected: &Token) -> bool {
         if let Some(token) = &self.current_token {
+            token == expected
+        } else {
+            false
+        }
+    }
+
+    fn peek_token_is(&self, expected: &Token) -> bool {
+        if let Some(token) = &self.peek_token {
             token == expected
         } else {
             false
@@ -289,9 +323,49 @@ mod test {
                     }
                     _ => panic!(),
                 }
-            },
+            }
             _ => panic!(),
         }
+    }
+
+    #[test]
+    fn test_infix_expressions() {
+        let input = r#"
+        1 + 2 * 3;
+        4 + 5 * 6;
+        -a * b;
+        !a;
+        a + b + c;
+        a + b - c;
+        a * b * c;
+        a * b / c;
+        a + b / c;
+        a + b * c + d / e - f;
+        5 > 4 == 3 < 4;
+        5 < 4 != 3 > 4;
+        3 + 4 * 5 == 3 * 1 + 4 * 5;
+        ;
+        "#;
+
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+
+        assert_eq!(statements.len(), 13);
+        assert_eq!(&statements[0].to_string(), "(1 + (2 * 3))");
+        assert_eq!(&statements[1].to_string(), "(4 + (5 * 6))");
+        assert_eq!(&statements[2].to_string(), "((-1 * a) * b)");
+        assert_eq!(&statements[3].to_string(), "!(a)");
+        assert_eq!(&statements[4].to_string(), "((a + b) + c)");
+        assert_eq!(&statements[5].to_string(), "((a + b) - c)");
+        assert_eq!(&statements[6].to_string(), "((a * b) * c)");
+        assert_eq!(&statements[7].to_string(), "((a * b) / c)");
+        assert_eq!(&statements[8].to_string(), "(a + (b / c))");
+        assert_eq!(&statements[9].to_string(), "(((a + (b * c)) + (d / e)) - f)");
+        assert_eq!(&statements[10].to_string(), "((5 > 4) == (3 < 4))");
+        assert_eq!(&statements[11].to_string(), "((5 < 4) != (3 > 4))");
+        assert_eq!(&statements[12].to_string(), "((3 + (4 * 5)) == ((3 * 1) + (4 * 5)))");
     }
 
     fn test_let_statement(expected: &str, actual: &StatementNode) {
