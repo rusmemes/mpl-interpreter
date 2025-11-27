@@ -23,6 +23,7 @@ pub enum ExpressionNode {
     Double(Token),
     Bang(Box<ExpressionNode>),
     Expression(Box<ExpressionNode>, Token, Box<ExpressionNode>),
+    Boolean(Token),
 }
 
 impl Node for StatementNode {
@@ -74,6 +75,7 @@ impl Node for ExpressionNode {
                 operand.literal(),
                 right.to_string()
             ),
+            ExpressionNode::Boolean(boolean) => boolean.literal(),
         }
     }
 }

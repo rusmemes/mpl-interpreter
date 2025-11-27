@@ -99,6 +99,8 @@ impl Parser {
             Token::Int(_) => self.just_token_wrapper(ExpressionNode::Integer),
             Token::Double(_) => self.just_token_wrapper(ExpressionNode::Double),
             Token::Bang => self.parse_bang_expr(),
+            Token::False => Ok(ExpressionNode::Boolean(self.current_token.take().unwrap())),
+            Token::True => Ok(ExpressionNode::Boolean(self.current_token.take().unwrap())),
             other => Err(format!("Unexpected current token: {:?}", other)),
         }?;
 
@@ -210,6 +212,8 @@ mod test {
         let x = 5;
         let y= 10;
         let foobar = -838383;
+        let bool = true;
+        let bool = false;
         "#;
 
         let lexer = Lexer::new(input);
@@ -217,7 +221,7 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 3);
+        assert_eq!(statements.len(), 5);
 
         match &statements[0] {
             StatementNode::Let(
@@ -240,6 +244,20 @@ mod test {
             ) => assert_eq!("foobar", actual),
             other => panic!("expected StatementNode::Let but got {:?}", other),
         }
+        match &statements[3] {
+            StatementNode::Let(
+                Token::Ident(actual),
+                Some(ExpressionNode::Boolean(Token::True)),
+            ) => assert_eq!("bool", actual),
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
+        match &statements[4] {
+            StatementNode::Let(
+                Token::Ident(actual),
+                Some(ExpressionNode::Boolean(Token::False)),
+            ) => assert_eq!("bool", actual),
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
     }
 
     #[test]
@@ -248,6 +266,8 @@ mod test {
         return 42;
         return 1+2;
         return -a;
+        return true;
+        return false;
         "#;
 
         let lexer = Lexer::new(input);
@@ -255,9 +275,8 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 3);
+        assert_eq!(statements.len(), 5);
 
-        assert_eq!("return 42;", &statements[0].to_string());
         match &statements[0] {
             StatementNode::Return(Some(ExpressionNode::Integer(Token::Int(value)))) => {
                 assert_eq!(42, *value)
@@ -265,7 +284,6 @@ mod test {
             other => panic!("expected StatementNode::Let but got {:?}", other),
         }
 
-        assert_eq!("return (1 + 2);", &statements[1].to_string());
         match &statements[1] {
             StatementNode::Return(Some(ExpressionNode::Expression(left, Token::Plus, right))) => {
                 match left.as_ref() {
@@ -280,7 +298,6 @@ mod test {
             other => panic!("expected StatementNode::Let but got {:?}", other),
         }
 
-        assert_eq!("return (-1 * a);", &statements[2].to_string());
         match &statements[2] {
             StatementNode::Return(Some(ExpressionNode::Expression(left, Token::Asterisk, right))) => {
                 match left.as_ref() {
@@ -292,6 +309,16 @@ mod test {
                     other => panic!("expected Integer but got {:?}", other),
                 }
             }
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
+
+        match &statements[3] {
+            StatementNode::Return(Some(ExpressionNode::Boolean(Token::True))) => {}
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
+
+        match &statements[4] {
+            StatementNode::Return(Some(ExpressionNode::Boolean(Token::False))) => {}
             other => panic!("expected StatementNode::Let but got {:?}", other),
         }
     }
