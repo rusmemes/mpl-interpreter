@@ -1,6 +1,7 @@
 [package]
-name = "mpl"
+name = "mpli"
 version = "0.1.0"
 edition = "2024"
+description = "Monkey Programming Language Interpreter"
 
 [dependencies]
