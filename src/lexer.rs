@@ -153,6 +153,7 @@ impl Lexer {
                 || prev_token == Token::Asterisk
                 || prev_token == Token::Slash
                 || prev_token == Token::Bang
+                || prev_token == Token::Return
             {
                 if Lexer::is_valid_ident_part(self.ch) {
                     let ident_literal: String = self.read_ident_literal();

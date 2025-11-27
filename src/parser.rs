@@ -209,7 +209,7 @@ mod test {
         let input = r#"
         let x = 5;
         let y= 10;
-        let foobar = 838383;
+        let foobar = -838383;
         "#;
 
         let lexer = Lexer::new(input);
@@ -236,7 +236,7 @@ mod test {
         match &statements[2] {
             StatementNode::Let(
                 Token::Ident(actual),
-                Some(ExpressionNode::Integer(Token::Int(838383))),
+                Some(ExpressionNode::Integer(Token::Int(-838383))),
             ) => assert_eq!("foobar", actual),
             other => panic!("expected StatementNode::Let but got {:?}", other),
         }
@@ -247,6 +247,7 @@ mod test {
         let input = r#"
         return 42;
         return 1+2;
+        return -a;
         "#;
 
         let lexer = Lexer::new(input);
@@ -254,7 +255,7 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 2);
+        assert_eq!(statements.len(), 3);
 
         assert_eq!("return 42;", &statements[0].to_string());
         match &statements[0] {
@@ -273,6 +274,21 @@ mod test {
                 }
                 match right.as_ref() {
                     ExpressionNode::Integer(Token::Int(value)) => assert_eq!(2, *value),
+                    other => panic!("expected Integer but got {:?}", other),
+                }
+            }
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
+
+        assert_eq!("return (-1 * a);", &statements[2].to_string());
+        match &statements[2] {
+            StatementNode::Return(Some(ExpressionNode::Expression(left, Token::Asterisk, right))) => {
+                match left.as_ref() {
+                    ExpressionNode::Integer(Token::Int(value)) => assert_eq!(-1, *value),
+                    other => panic!("expected Integer but got {:?}", other),
+                }
+                match right.as_ref() {
+                    ExpressionNode::Identifier(Token::Ident(value)) => assert_eq!("a", value),
                     other => panic!("expected Integer but got {:?}", other),
                 }
             }
