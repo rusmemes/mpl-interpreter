@@ -62,10 +62,7 @@ impl Parser {
 
     fn parse_statement(&mut self) -> Result<StatementNode, String> {
         match &self.current_token {
-            None => Err(format!(
-                "Unexpected current token: {:?}",
-                self.current_token
-            )),
+            None => Err("curr token is absent".to_string()),
             Some(token) => match token {
                 Token::Let => self.parse_let_statement(),
                 Token::Return => self.parse_return_statement(),
@@ -83,8 +80,7 @@ impl Parser {
             self.next_tokens()?;
         }
 
-        while self.curr_token_is(&Token::Semicolon)
-            || self.peek_token_is(&Token::Semicolon) {
+        while self.curr_token_is(&Token::Semicolon) || self.peek_token_is(&Token::Semicolon) {
             self.next_tokens()?;
         }
 
@@ -95,7 +91,6 @@ impl Parser {
         &mut self,
         precedence_level: PrecedenceLevel,
     ) -> Result<ExpressionNode, String> {
-
         let mut left = match &self.current_token.as_ref().unwrap() {
             Token::Ident(_) => self.just_token_wrapper(ExpressionNode::Identifier),
             Token::Int(_) => self.just_token_wrapper(ExpressionNode::Integer),
@@ -364,10 +359,16 @@ mod test {
         assert_eq!(&statements[6].to_string(), "((a * b) * c)");
         assert_eq!(&statements[7].to_string(), "((a * b) / c)");
         assert_eq!(&statements[8].to_string(), "(a + (b / c))");
-        assert_eq!(&statements[9].to_string(), "(((a + (b * c)) + (d / e)) - f)");
+        assert_eq!(
+            &statements[9].to_string(),
+            "(((a + (b * c)) + (d / e)) - f)"
+        );
         assert_eq!(&statements[10].to_string(), "((5 > 4) == (3 < 4))");
         assert_eq!(&statements[11].to_string(), "((5 < 4) != (3 > 4))");
-        assert_eq!(&statements[12].to_string(), "((3 + (4 * 5)) == ((3 * 1) + (4 * 5)))");
+        assert_eq!(
+            &statements[12].to_string(),
+            "((3 + (4 * 5)) == ((3 * 1) + (4 * 5)))"
+        );
         assert_eq!(&statements[13].to_string(), "(5 + (4 * 3))");
     }
 }
