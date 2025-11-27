@@ -432,6 +432,7 @@ mod test {
         1 + (2 + 3) + 4;
         2 / (5 + 5);
         !(true == true);
+        -(5 + 5);
         "#;
 
         let lexer = Lexer::new(input);
@@ -439,7 +440,7 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 17);
+        assert_eq!(statements.len(), 18);
         assert_eq!(&statements[0].to_string(), "(1 + (2 * 3))");
         assert_eq!(&statements[1].to_string(), "(4 + (5 * 6))");
         assert_eq!(&statements[2].to_string(), "((-1 * a) * b)");
@@ -463,5 +464,6 @@ mod test {
         assert_eq!(&statements[14].to_string(), "((1 + (2 + 3)) + 4)");
         assert_eq!(&statements[15].to_string(), "(2 / (5 + 5))");
         assert_eq!(&statements[16].to_string(), "!((true == true))");
+        assert_eq!(&statements[17].to_string(), "(-1 * (5 + 5))");
     }
 }

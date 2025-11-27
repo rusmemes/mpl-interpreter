@@ -169,18 +169,26 @@ impl Lexer {
                         literal.insert(0, '-');
                     }
                     vec![lookup_number(&literal)?]
+                } else if self.ch == '(' {
+                    vec![Token::Int(-1), Token::Asterisk]
                 } else {
                     vec![Token::Minus]
                 }
             } else {
                 vec![Token::Minus]
             }
-        } else if prev_token.is_none() && self.ch.is_numeric() {
-            let mut literal: String = self.read_numeric_literal();
-            if literal.chars().any(|c| c != '0' && c != '.') {
-                literal.insert(0, '-');
+        } else if prev_token.is_none() {
+            if self.ch.is_numeric() {
+                let mut literal: String = self.read_numeric_literal();
+                if literal.chars().any(|c| c != '0' && c != '.') {
+                    literal.insert(0, '-');
+                }
+                vec![lookup_number(&literal)?]
+            } else if self.ch == '(' {
+                vec![Token::Int(-1), Token::Asterisk]
+            } else {
+                vec![Token::Minus]
             }
-            vec![lookup_number(&literal)?]
         } else {
             vec![Token::Minus]
         })
@@ -475,7 +483,8 @@ mod test {
             Token::LBrace,
             Token::Ident("x".to_string()),
             Token::Asterisk,
-            Token::Minus,
+            Token::Int(-1),
+            Token::Asterisk,
             Token::LParen,
             Token::Int(-1),
             Token::Asterisk,
@@ -497,7 +506,8 @@ mod test {
             Token::LBrace,
             Token::Double(-2.3),
             Token::Asterisk,
-            Token::Minus,
+            Token::Int(-1),
+            Token::Asterisk,
             Token::LParen,
             Token::Int(-1),
             Token::Asterisk,
