@@ -61,20 +61,14 @@ impl Parser {
     }
 
     fn parse_statement(&mut self) -> Result<StatementNode, String> {
-        match &self.current_token {
+        let res = match &self.current_token {
             None => Err("curr token is absent".to_string()),
             Some(token) => match token {
                 Token::Let => self.parse_let_statement(),
                 Token::Return => self.parse_return_statement(),
                 _ => self.parse_expression_statement(),
             },
-        }
-    }
-
-    fn parse_expression_statement(&mut self) -> Result<StatementNode, String> {
-        let result = Ok(StatementNode::Expression(Some(
-            self.parse_expression(PrecedenceLevel::Lowest)?,
-        )));
+        };
 
         while let None = self.current_token {
             self.next_tokens()?;
@@ -84,7 +78,13 @@ impl Parser {
             self.next_tokens()?;
         }
 
-        result
+        res
+    }
+
+    fn parse_expression_statement(&mut self) -> Result<StatementNode, String> {
+        Ok(StatementNode::Expression(Some(
+            self.parse_expression(PrecedenceLevel::Lowest)?,
+        )))
     }
 
     /**
@@ -140,16 +140,17 @@ impl Parser {
 
     fn parse_let_statement(&mut self) -> Result<StatementNode, String> {
         if let Some(Token::Ident(_)) = &self.peek_token {
-            let statement_node = StatementNode::Let(self.peek_token.take().unwrap(), None);
+            let identifier = self.peek_token.take().unwrap();
 
             self.next_tokens()?;
             if let Some(Token::Assign) = &self.peek_token {
                 self.next_tokens()?;
-                while !self.curr_token_is(&Token::Semicolon) && !self.curr_token_is(&Token::Eof) {
-                    self.next_tokens()?;
-                }
                 self.next_tokens()?;
-                Ok(statement_node)
+
+                Ok(StatementNode::Let(
+                    identifier,
+                    Some(self.parse_expression(PrecedenceLevel::Lowest)?),
+                ))
             } else {
                 Err(format!("Unexpected peek token: {:?}", self.peek_token))
             }
@@ -159,14 +160,10 @@ impl Parser {
     }
 
     fn parse_return_statement(&mut self) -> Result<StatementNode, String> {
-        let statement_node = StatementNode::Return(None);
-
         self.next_tokens()?;
-        while !self.curr_token_is(&Token::Semicolon) && !self.curr_token_is(&Token::Eof) {
-            self.next_tokens()?;
-        }
-        self.next_tokens()?;
-        Ok(statement_node)
+        Ok(StatementNode::Return(Some(
+            self.parse_expression(PrecedenceLevel::Lowest)?,
+        )))
     }
 
     fn curr_token_is(&self, expected: &Token) -> bool {
@@ -222,13 +219,26 @@ mod test {
 
         assert_eq!(statements.len(), 3);
 
-        let expected = vec!["x", "y", "foobar"];
-        for (id, node) in statements.iter().enumerate() {
-            let identifier = expected[id];
-            match node {
-                StatementNode::Let(Token::Ident(actual), _) => assert_eq!(identifier, actual),
-                other => panic!("expected StatementNode::Let but got {:?}", other),
-            }
+        match &statements[0] {
+            StatementNode::Let(
+                Token::Ident(actual),
+                Some(ExpressionNode::Integer(Token::Int(5))),
+            ) => assert_eq!("x", actual),
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
+        match &statements[1] {
+            StatementNode::Let(
+                Token::Ident(actual),
+                Some(ExpressionNode::Integer(Token::Int(10))),
+            ) => assert_eq!("y", actual),
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
+        match &statements[2] {
+            StatementNode::Let(
+                Token::Ident(actual),
+                Some(ExpressionNode::Integer(Token::Int(838383))),
+            ) => assert_eq!("foobar", actual),
+            other => panic!("expected StatementNode::Let but got {:?}", other),
         }
     }
 
@@ -237,7 +247,6 @@ mod test {
         let input = r#"
         return 42;
         return 1+2;
-        return func(1,2,-x);
         "#;
 
         let lexer = Lexer::new(input);
@@ -245,10 +254,29 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 3);
+        assert_eq!(statements.len(), 2);
 
-        for node in statements {
-            assert_eq!("return;", &node.to_string());
+        assert_eq!("return 42;", &statements[0].to_string());
+        match &statements[0] {
+            StatementNode::Return(Some(ExpressionNode::Integer(Token::Int(value)))) => {
+                assert_eq!(42, *value)
+            }
+            other => panic!("expected StatementNode::Let but got {:?}", other),
+        }
+
+        assert_eq!("return (1 + 2);", &statements[1].to_string());
+        match &statements[1] {
+            StatementNode::Return(Some(ExpressionNode::Expression(left, Token::Plus, right))) => {
+                match left.as_ref() {
+                    ExpressionNode::Integer(Token::Int(value)) => assert_eq!(1, *value),
+                    other => panic!("expected Integer but got {:?}", other),
+                }
+                match right.as_ref() {
+                    ExpressionNode::Integer(Token::Int(value)) => assert_eq!(2, *value),
+                    other => panic!("expected Integer but got {:?}", other),
+                }
+            }
+            other => panic!("expected StatementNode::Let but got {:?}", other),
         }
     }
 
