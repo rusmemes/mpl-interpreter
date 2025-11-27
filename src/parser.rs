@@ -87,6 +87,9 @@ impl Parser {
         result
     }
 
+    /**
+     * Ask ChatGPT about the Pratt Parser algorithm
+     */
     fn parse_expression(
         &mut self,
         precedence_level: PrecedenceLevel,
