@@ -101,6 +101,7 @@ impl Parser {
             Token::Bang => self.parse_bang_expr(),
             Token::False => Ok(ExpressionNode::Boolean(self.current_token.take().unwrap())),
             Token::True => Ok(ExpressionNode::Boolean(self.current_token.take().unwrap())),
+            Token::LParen => self.parse_grouped_expression(),
             other => Err(format!("Unexpected current token: {:?}", other)),
         }?;
 
@@ -111,6 +112,18 @@ impl Parser {
         }
 
         Ok(left)
+    }
+
+    fn parse_grouped_expression(&mut self) -> Result<ExpressionNode, String> {
+        self.next_tokens()?;
+
+        let expression_node = self.parse_expression(PrecedenceLevel::Lowest)?;
+        if !self.peek_token_is(&Token::RParen) {
+            return Err("missing ')'".to_string())
+        } else {
+            self.next_tokens()?;
+        }
+        Ok(expression_node)
     }
 
     fn parse_infix_expression(&mut self, left: ExpressionNode) -> Result<ExpressionNode, String> {
@@ -415,7 +428,10 @@ mod test {
         5 > 4 == 3 < 4;
         5 < 4 != 3 > 4;
         3 + 4 * 5 == 3 * 1 + 4 * 5;
-        5 + 4 * 3
+        (5 + 4) * 3;
+        1 + (2 + 3) + 4;
+        2 / (5 + 5);
+        !(true == true);
         "#;
 
         let lexer = Lexer::new(input);
@@ -423,7 +439,7 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 14);
+        assert_eq!(statements.len(), 17);
         assert_eq!(&statements[0].to_string(), "(1 + (2 * 3))");
         assert_eq!(&statements[1].to_string(), "(4 + (5 * 6))");
         assert_eq!(&statements[2].to_string(), "((-1 * a) * b)");
@@ -443,6 +459,9 @@ mod test {
             &statements[12].to_string(),
             "((3 + (4 * 5)) == ((3 * 1) + (4 * 5)))"
         );
-        assert_eq!(&statements[13].to_string(), "(5 + (4 * 3))");
+        assert_eq!(&statements[13].to_string(), "((5 + 4) * 3)");
+        assert_eq!(&statements[14].to_string(), "((1 + (2 + 3)) + 4)");
+        assert_eq!(&statements[15].to_string(), "(2 / (5 + 5))");
+        assert_eq!(&statements[16].to_string(), "!((true == true))");
     }
 }
