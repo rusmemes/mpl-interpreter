@@ -118,11 +118,13 @@ impl Parser {
         self.next_tokens()?;
 
         let expression_node = self.parse_expression(PrecedenceLevel::Lowest)?;
-        if !self.peek_token_is(&Token::RParen) {
-            return Err("missing ')'".to_string())
-        } else {
+
+        if self.peek_token_is(&Token::RParen) {
             self.next_tokens()?;
+        } else {
+            return Err("missing ')'".to_string())
         }
+
         Ok(expression_node)
     }
 
