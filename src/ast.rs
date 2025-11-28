@@ -24,6 +24,11 @@ pub enum ExpressionNode {
     Bang(Box<ExpressionNode>),
     Expression(Box<ExpressionNode>, Token, Box<ExpressionNode>),
     Boolean(Token),
+    If(
+        Box<ExpressionNode>,
+        Vec<StatementNode>,
+        Option<Vec<StatementNode>>,
+    ),
 }
 
 impl Node for StatementNode {
@@ -76,6 +81,29 @@ impl Node for ExpressionNode {
                 right.to_string()
             ),
             ExpressionNode::Boolean(boolean) => boolean.literal(),
+            ExpressionNode::If(condition, if_statements, else_statements) => {
+                let mut output = String::from("if ");
+                output.push_str(&condition.to_string());
+                output.push_str(" { ");
+
+                for statement in if_statements {
+                    output.push_str(&statement.to_string());
+                    output.push_str(" ");
+                }
+
+                output.push_str("}");
+
+                if let Some(else_statements) = else_statements {
+                    output.push_str(" else { ");
+                    for else_statement in else_statements {
+                        output.push_str(&else_statement.to_string());
+                        output.push_str(" ");
+                    }
+                    output.push_str("}");
+                }
+
+                output
+            }
         }
     }
 }

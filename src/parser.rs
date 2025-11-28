@@ -74,8 +74,12 @@ impl Parser {
             self.next_tokens()?;
         }
 
-        while self.curr_token_is(&Token::Semicolon) || self.peek_token_is(&Token::Semicolon) {
+        if self.peek_token_is(&Token::RBrace) {
             self.next_tokens()?;
+        } else {
+            while self.curr_token_is(&Token::Semicolon) || self.peek_token_is(&Token::Semicolon) {
+                self.next_tokens()?;
+            }
         }
 
         res
@@ -102,6 +106,7 @@ impl Parser {
             Token::False => Ok(ExpressionNode::Boolean(self.current_token.take().unwrap())),
             Token::True => Ok(ExpressionNode::Boolean(self.current_token.take().unwrap())),
             Token::LParen => self.parse_grouped_expression(),
+            Token::If => self.parse_if_expression(),
             other => Err(format!("Unexpected current token: {:?}", other)),
         }?;
 
@@ -112,6 +117,64 @@ impl Parser {
         }
 
         Ok(left)
+    }
+
+    fn parse_if_expression(&mut self) -> Result<ExpressionNode, String> {
+        self.next_tokens()?;
+        let condition = self.parse_expression(PrecedenceLevel::Lowest)?;
+
+        if self.peek_token_is(&Token::LBrace) {
+            self.next_tokens()?;
+            self.next_tokens()?;
+        } else {
+            return Err(format!("Left Brace is expected instead of {:?}", self.peek_token.as_ref().unwrap()));
+        }
+
+        let consequences = self.parse_block_statements()?;
+
+        self.next_tokens()?;
+
+        let mut alternatives = None;
+
+        if self.curr_token_is(&Token::Else) {
+            if self.peek_token_is(&Token::LBrace) {
+                self.next_tokens()?;
+                self.next_tokens()?;
+                if self.curr_token_is(&Token::If) {
+                    let expression_node = self.parse_expression(PrecedenceLevel::Lowest)?;
+                    alternatives = Some(vec![StatementNode::Expression(Some(expression_node))])
+                } else {
+                    alternatives = Some(self.parse_block_statements()?);
+                    self.next_tokens()?;
+                }
+            } else if self.peek_token_is(&Token::If) {
+                self.next_tokens()?;
+                let expression_node = self.parse_expression(PrecedenceLevel::Lowest)?;
+                alternatives = Some(vec![StatementNode::Expression(Some(expression_node))])
+            } else {
+                return Err(format!("Unexpected token after 'else' {:?}", self.peek_token.as_ref().unwrap()));
+            }
+        }
+
+        Ok(ExpressionNode::If(Box::new(condition), consequences, alternatives))
+    }
+
+    fn parse_block_statements(&mut self) -> Result<Vec<StatementNode>, String> {
+        let mut block_statements = vec![];
+
+        while !self.curr_token_is(&Token::RBrace) && !self.curr_token_is(&Token::Eof) {
+            block_statements.push(self.parse_statement()?);
+        }
+
+        if self.curr_token_is(&Token::Eof) {
+            return if block_statements.is_empty() {
+                Err("Unexpected EOF".to_string())
+            } else {
+                Err(format!("Unexpected EOF after the statement: {:?}", block_statements.last().unwrap()))
+            }
+        }
+
+        Ok(block_statements)
     }
 
     fn parse_grouped_expression(&mut self) -> Result<ExpressionNode, String> {
@@ -220,6 +283,39 @@ mod test {
     use crate::lexer::Lexer;
     use crate::parser::Parser;
     use crate::token::Token;
+
+    #[test]
+    fn test_if_expressions() {
+        let input = r#"
+        if x < y { return -1; };
+        if x < y { return -2; } else if x > y { return 3; } else { return 4; };
+        if x < y { return -5; } else { if x > y { return 6; } else { return 7; } };
+        if x < y { return -2 / (1 + 3); } else { return true; }
+        "#;
+
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer);
+        let program = parser.unwrap().parse().unwrap();
+        let statements = program.statements;
+
+        assert_eq!(statements.len(), 4);
+        let statement = &statements[0];
+        if let StatementNode::Expression(Some(exp)) = statement {
+            assert_eq!("if (x < y) { return -1; }", exp.to_string());
+        }
+        let statement = &statements[1];
+        if let StatementNode::Expression(Some(exp)) = statement {
+            assert_eq!("if (x < y) { return -2; } else { if (x > y) { return 3; } else { return 4; } }", exp.to_string());
+        }
+        let statement = &statements[2];
+        if let StatementNode::Expression(Some(exp)) = statement {
+            assert_eq!("if (x < y) { return -5; } else { if (x > y) { return 6; } else { return 7; } }", exp.to_string());
+        }
+        let statement = &statements[3];
+        if let StatementNode::Expression(Some(exp)) = statement {
+            assert_eq!("if (x < y) { return (-2 / (1 + 3)); } else { return true; }", exp.to_string());
+        }
+    }
 
     #[test]
     fn test_let_statements() {
