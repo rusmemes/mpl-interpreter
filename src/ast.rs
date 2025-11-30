@@ -29,6 +29,7 @@ pub enum ExpressionNode {
         Vec<StatementNode>,
         Option<Vec<StatementNode>>,
     ),
+    Function(Vec<Token>, Vec<StatementNode>),
 }
 
 impl Node for StatementNode {
@@ -70,6 +71,20 @@ impl Node for StatementNode {
 impl Node for ExpressionNode {
     fn to_string(&self) -> String {
         match self {
+            ExpressionNode::Function(params, statements) => {
+                let mut output = String::from("fn(");
+                let x = params.iter().map(Token::literal).collect::<Vec<_>>();
+                output.push_str(x.join(", ").as_str());
+                output.push_str(") { ");
+
+                for statement in statements {
+                    output.push_str(&statement.to_string());
+                    output.push_str(" ");
+                }
+
+                output.push_str("}");
+                output
+            }
             ExpressionNode::Identifier(ident) => ident.literal(),
             ExpressionNode::Integer(integer) => integer.literal(),
             ExpressionNode::Double(double) => double.literal(),
