@@ -30,6 +30,7 @@ pub enum ExpressionNode {
         Option<Vec<StatementNode>>,
     ),
     Function(Vec<Token>, Vec<StatementNode>),
+    Call(Box<ExpressionNode>, Vec<ExpressionNode>),
 }
 
 impl Node for StatementNode {
@@ -83,6 +84,22 @@ impl Node for ExpressionNode {
                 }
 
                 output.push_str("}");
+                output
+            }
+            ExpressionNode::Call(function, arguments) => {
+                let mut output = function.to_string();
+                
+                output.push_str("(");
+                if !arguments.is_empty() {
+                    for argument in arguments {
+                        output.push_str(&argument.to_string());
+                        output.push_str(", ");
+                    }
+                    output.pop();
+                    output.pop();
+                }
+                output.push_str(")");
+                
                 output
             }
             ExpressionNode::Identifier(ident) => ident.literal(),

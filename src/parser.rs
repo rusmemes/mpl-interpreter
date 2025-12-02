@@ -10,7 +10,6 @@ enum PrecedenceLevel {
     Sum = 3,
     Product = 4,
     Prefix = 5,
-    Call = 6,
 }
 
 impl PrecedenceLevel {
@@ -70,7 +69,9 @@ impl Parser {
             },
         };
 
-        while let None = self.current_token && !self.peek_token_is(&Token::RBrace) {
+        while let None = self.current_token
+            && !self.peek_token_is(&Token::RBrace)
+        {
             self.next_tokens()?;
         }
 
@@ -111,6 +112,23 @@ impl Parser {
             other => Err(format!("Unexpected current token: {:?}", other)),
         }?;
 
+        let call = match &left {
+            ExpressionNode::Identifier(_) => {
+                let res = self.peek_token_is(&Token::LParen);
+                if res {
+                    self.next_tokens()?;
+                }
+                res
+            }
+            ExpressionNode::Function(_, _) => self.curr_token_is(&Token::LParen),
+            ExpressionNode::Call(_, _) => self.curr_token_is(&Token::LParen),
+            _ => false,
+        };
+
+        if call {
+            left = self.parse_call_expression(left)?;
+        }
+
         while !self.peek_token_is(&Token::Semicolon)
             && (precedence_level as u8) < (self.peek_precedence() as u8)
         {
@@ -131,7 +149,10 @@ impl Parser {
         if self.peek_token_is(&Token::RParen) {
             self.next_tokens()?;
             if !self.peek_token_is(&Token::LBrace) {
-                return Err("Left parentheses is expected after a function parameters definition".to_string());
+                return Err(
+                    "Left parentheses is expected after a function parameters definition"
+                        .to_string(),
+                );
             } else {
                 self.next_tokens()?;
             }
@@ -153,7 +174,10 @@ impl Parser {
                     self.next_tokens()?;
                     self.next_tokens()?;
                 } else {
-                    return Err("Left parentheses is expected after the last function parameter".to_string());
+                    return Err(
+                        "Left parentheses is expected after the last function parameter"
+                            .to_string(),
+                    );
                 }
             } else if self.peek_token_is(&Token::RParen) {
                 self.next_tokens()?;
@@ -163,13 +187,50 @@ impl Parser {
 
         self.next_tokens()?;
 
-        let res = Ok(ExpressionNode::Function(params, self.parse_block_statements()?));
+        let res = Ok(ExpressionNode::Function(
+            params,
+            self.parse_block_statements()?,
+        ));
 
         while self.curr_token_is(&Token::RBrace) || self.peek_token_is(&Token::RBrace) {
             self.next_tokens()?;
         }
 
         res
+    }
+
+    fn parse_call_expression(
+        &mut self,
+        function: ExpressionNode,
+    ) -> Result<ExpressionNode, String> {
+        if self.peek_token_is(&Token::RParen) {
+            self.next_tokens()?;
+            self.next_tokens()?;
+            Ok(ExpressionNode::Call(Box::new(function), vec![]))
+        } else {
+            self.next_tokens()?;
+            let args = self.parse_call_arguments()?;
+            if self.peek_token_is(&Token::RParen) {
+                self.next_tokens()?;
+            }
+            Ok(ExpressionNode::Call(Box::new(function), args))
+        }
+    }
+
+    fn parse_call_arguments(&mut self) -> Result<Vec<ExpressionNode>, String> {
+        let mut args = vec![self.parse_expression(PrecedenceLevel::Lowest)?];
+        while self.curr_token_is(&Token::Comma)
+            || (self.current_token == None && self.peek_token_is(&Token::Comma))
+        {
+            if self.curr_token_is(&Token::Comma) {
+                self.next_tokens()?;
+            } else if self.current_token == None && self.peek_token_is(&Token::Comma) {
+                self.next_tokens()?;
+                self.next_tokens()?;
+            }
+            args.push(self.parse_expression(PrecedenceLevel::Lowest)?);
+        }
+        Ok(args)
     }
 
     fn parse_if_expression(&mut self) -> Result<ExpressionNode, String> {
@@ -180,7 +241,10 @@ impl Parser {
             self.next_tokens()?;
             self.next_tokens()?;
         } else {
-            return Err(format!("Left Brace is expected instead of {:?}", self.peek_token.as_ref().unwrap()));
+            return Err(format!(
+                "Left Brace is expected instead of {:?}",
+                self.peek_token.as_ref().unwrap()
+            ));
         }
 
         let consequences = self.parse_block_statements()?;
@@ -205,11 +269,18 @@ impl Parser {
                 let expression_node = self.parse_expression(PrecedenceLevel::Lowest)?;
                 alternatives = Some(vec![StatementNode::Expression(Some(expression_node))])
             } else {
-                return Err(format!("Unexpected token after 'else' {:?}", self.peek_token.as_ref().unwrap()));
+                return Err(format!(
+                    "Unexpected token after 'else' {:?}",
+                    self.peek_token.as_ref().unwrap()
+                ));
             }
         }
 
-        Ok(ExpressionNode::If(Box::new(condition), consequences, alternatives))
+        Ok(ExpressionNode::If(
+            Box::new(condition),
+            consequences,
+            alternatives,
+        ))
     }
 
     fn parse_block_statements(&mut self) -> Result<Vec<StatementNode>, String> {
@@ -221,7 +292,7 @@ impl Parser {
 
         if self.curr_token_is(&Token::Eof) {
             if block_statements.is_empty() {
-                return Err("Unexpected EOF".to_string())
+                return Err("Unexpected EOF".to_string());
             }
         }
 
@@ -236,7 +307,7 @@ impl Parser {
         if self.peek_token_is(&Token::RParen) {
             self.next_tokens()?;
         } else {
-            return Err("missing ')'".to_string())
+            return Err("missing ')'".to_string());
         }
 
         Ok(expression_node)
@@ -336,6 +407,27 @@ mod test {
     use crate::token::Token;
 
     #[test]
+    fn test_call_expression() {
+        let input = r#"
+        f(x,1,another_func(2 + 2 * 2) +3 / 4);
+        f();
+        f(x);
+        let one = fn(){ return 1; }();
+        let one = fn(x){ return x; }(1);
+        "#;
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+        assert_eq!(statements.len(), 5);
+        assert_eq!(&statements[0].to_string(), "f(x, 1, (another_func((2 + (2 * 2))) + (3 / 4)))");
+        assert_eq!(&statements[1].to_string(), "f()");
+        assert_eq!(&statements[2].to_string(), "f(x)");
+        assert_eq!(&statements[3].to_string(), "let one = fn() { return 1; }();");
+        assert_eq!(&statements[4].to_string(), "let one = fn(x) { return x; }(1);");
+    }
+
+    #[test]
     fn test_function_expressions() {
         let input = r#"
         let add = fn(x, y) { return x + y; };
@@ -360,17 +452,28 @@ mod test {
         if let StatementNode::Let(ident, Some(ex)) = &statements[0] {
             assert_eq!("add", ident.literal());
             assert_eq!("fn(x, y) { return (x + y); }", ex.to_string());
+        } else {
+            panic!("Expected to be a Let");
         }
         if let StatementNode::Let(ident, Some(ex)) = &statements[1] {
             assert_eq!("get_one", ident.literal());
             assert_eq!("fn() { return 1; }", ex.to_string());
+        } else {
+            panic!("Expected to be a Let");
         }
         if let StatementNode::Expression(Some(ex)) = &statements[2] {
             assert_eq!("fn(arg) { arg }", ex.to_string());
+        } else {
+            panic!("Expected to be a Expression");
         }
         if let StatementNode::Let(ident, Some(ex)) = &statements[3] {
             assert_eq!("f", ident.literal());
-            assert_eq!("fn() { if (x < y) { true } else { false } if (x < y) { return -1; } if (x < y) { return -2; } else { if (x > y) { return 3; } else { return 4; } } if (x < y) { return -5; } else { if (x > y) { return 6; } else { return 7; } } if (x < y) { return (-2 / (1 + 3)); } else { return true; } }", ex.to_string());
+            assert_eq!(
+                "fn() { if (x < y) { true } else { false } if (x < y) { return -1; } if (x < y) { return -2; } else { if (x > y) { return 3; } else { return 4; } } if (x < y) { return -5; } else { if (x > y) { return 6; } else { return 7; } } if (x < y) { return (-2 / (1 + 3)); } else { return true; } }",
+                ex.to_string()
+            );
+        } else {
+            panic!("Expected to be a Let");
         }
     }
     #[test]
@@ -393,22 +496,41 @@ mod test {
         let statement = &statements[0];
         if let StatementNode::Expression(Some(exp)) = statement {
             assert_eq!("if (x < y) { true } else { false }", exp.to_string());
+        } else {
+            panic!("Expected to be a Expression");
         }
         let statement = &statements[1];
         if let StatementNode::Expression(Some(exp)) = statement {
             assert_eq!("if (x < y) { return -1; }", exp.to_string());
+        } else {
+            panic!("Expected to be a Expression");
         }
         let statement = &statements[2];
         if let StatementNode::Expression(Some(exp)) = statement {
-            assert_eq!("if (x < y) { return -2; } else { if (x > y) { return 3; } else { return 4; } }", exp.to_string());
+            assert_eq!(
+                "if (x < y) { return -2; } else { if (x > y) { return 3; } else { return 4; } }",
+                exp.to_string()
+            );
+        } else {
+            panic!("Expected to be a Expression");
         }
         let statement = &statements[3];
         if let StatementNode::Expression(Some(exp)) = statement {
-            assert_eq!("if (x < y) { return -5; } else { if (x > y) { return 6; } else { return 7; } }", exp.to_string());
+            assert_eq!(
+                "if (x < y) { return -5; } else { if (x > y) { return 6; } else { return 7; } }",
+                exp.to_string()
+            );
+        } else {
+            panic!("Expected to be a Expression");
         }
         let statement = &statements[4];
         if let StatementNode::Expression(Some(exp)) = statement {
-            assert_eq!("if (x < y) { return (-2 / (1 + 3)); } else { return true; }", exp.to_string());
+            assert_eq!(
+                "if (x < y) { return (-2 / (1 + 3)); } else { return true; }",
+                exp.to_string()
+            );
+        } else {
+            panic!("Expected to be a Expression");
         }
     }
 
@@ -505,7 +627,11 @@ mod test {
         }
 
         match &statements[2] {
-            StatementNode::Return(Some(ExpressionNode::Expression(left, Token::Asterisk, right))) => {
+            StatementNode::Return(Some(ExpressionNode::Expression(
+                left,
+                Token::Asterisk,
+                right,
+            ))) => {
                 match left.as_ref() {
                     ExpressionNode::Integer(Token::Int(value)) => assert_eq!(-1, *value),
                     other => panic!("expected Integer but got {:?}", other),
