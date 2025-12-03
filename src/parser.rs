@@ -28,14 +28,14 @@ impl PrecedenceLevel {
     }
 }
 
-struct Parser {
+pub struct Parser {
     lexer: Lexer,
     current_token: Option<Token>,
     peek_token: Option<Token>,
 }
 
 impl Parser {
-    fn new(mut lexer: Lexer) -> Result<Parser, String> {
+    pub fn new(mut lexer: Lexer) -> Result<Parser, String> {
         Ok(Parser {
             current_token: Some(lexer.next_token()?),
             peek_token: Some(lexer.next_token()?),
@@ -49,7 +49,7 @@ impl Parser {
         Ok(())
     }
 
-    fn parse(&mut self) -> Result<Program, String> {
+    pub fn parse(&mut self) -> Result<Program, String> {
         let mut statements = vec![];
 
         while !self.curr_token_is(&Token::Eof) {
@@ -133,6 +133,10 @@ impl Parser {
             && (precedence_level as u8) < (self.peek_precedence() as u8)
         {
             left = self.parse_infix_expression(left)?;
+        }
+
+        if call && self.curr_token_is(&Token::RParen) || self.curr_token_is(&Token::RBrace) {
+            self.next_tokens()?;
         }
 
         Ok(left)
@@ -413,7 +417,7 @@ mod test {
         f();
         f(x);
         let one = fn(){ return 1; }();
-        let one = fn(x){ return x; }(1);
+        let one = fn(x){ return x; }(1)
         "#;
         let lexer = Lexer::new(input);
         let mut parser = Parser::new(lexer).unwrap();
@@ -439,7 +443,8 @@ mod test {
             if x < y { return -2; } else if x > y { return 3; } else { return 4; };
             if x < y { return -5; } else { if x > y { return 6; } else { return 7; } };
             if x < y { return -2 / (1 + 3); } else { return true; };
-        }
+        };
+        if x < y { return -5; } else { if x > y { return 6; } else { return 7; } }
         "#;
 
         let lexer = Lexer::new(input);
@@ -447,7 +452,7 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 4);
+        assert_eq!(statements.len(), 5);
 
         if let StatementNode::Let(ident, Some(ex)) = &statements[0] {
             assert_eq!("add", ident.literal());

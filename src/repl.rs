@@ -1,7 +1,7 @@
+use crate::ast::Node;
+use crate::lexer::Lexer;
+use crate::parser::Parser;
 use std::io::{Stdin, Stdout, Write};
-
-use crate::lexer::{Lexer};
-use crate::token::{Token};
 
 pub fn start(stdin: Stdin, mut stdout: Stdout) {
     loop {
@@ -18,20 +18,10 @@ pub fn start(stdin: Stdin, mut stdout: Stdout) {
             break;
         }
 
-        let mut lexer: Lexer = Lexer::new(&buffer);
+        let lexer: Lexer = Lexer::new(&buffer);
+        let mut parser = Parser::new(lexer).expect("Failed to create parser");
+        let program = parser.parse().expect("Failed to parse program");
 
-        loop {
-            match lexer.next_token() {
-                Ok(t) => {
-                    match t {
-                        Token::Eof => break,
-                        _ => write!(stdout, "{t:?}\n").expect("Token should have been written")
-                    }
-                }
-                Err(error) => {
-                    write!(stdout, "Error: {error}\n").expect("Token should have been written");
-                }
-            }
-        }
+        write!(stdout, "{:?}\n", program.to_string()).expect("Failed to write to stdout");
     }
 }
