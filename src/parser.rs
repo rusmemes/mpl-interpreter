@@ -411,6 +411,42 @@ mod test {
     use crate::token::Token;
 
     #[test]
+    fn nested_function_body_eats_rbrace() {
+        let input = "let f = fn(x) { fn(y) { y } };";
+        let lexer = crate::lexer::Lexer::new(input);
+        let mut parser = crate::parser::Parser::new(lexer).unwrap();
+        let program = parser.parse();
+        assert!(program.is_ok());
+    }
+
+    #[test]
+    fn if_then_with_fn_breaks_else() {
+        let input = "if true { fn(x) { x } } else { 1 }";
+        let lexer = crate::lexer::Lexer::new(input);
+        let mut parser = crate::parser::Parser::new(lexer).unwrap();
+        let program = parser.parse();
+        assert!(program.is_ok());
+    }
+
+    #[test]
+    fn minus_before_call_breaks_call_binding() {
+        let input = "let a = -foo(1)";
+        let lexer = crate::lexer::Lexer::new(input);
+        let mut parser = crate::parser::Parser::new(lexer).unwrap();
+        let program = parser.parse();
+        assert!(program.is_ok());
+    }
+
+    #[test]
+    fn nested_blocks_with_inner_fn() {
+        let input = "fn(x){ if true { fn(y){ y } } }";
+        let lexer = crate::lexer::Lexer::new(input);
+        let mut parser = crate::parser::Parser::new(lexer).unwrap();
+        let program = parser.parse();
+        assert!(program.is_ok());
+    }
+
+    #[test]
     fn test_call_expression() {
         let input = r#"
         f(x,1,another_func(2 + 2 * 2) +3 / 4);
