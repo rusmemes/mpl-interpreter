@@ -53,6 +53,10 @@ impl Parser {
         let mut statements = vec![];
 
         while !self.curr_token_is(&Token::Eof) {
+            if self.curr_token_is(&Token::RBrace) {
+                self.next_tokens()?;
+                continue;
+            }
             statements.push(self.parse_statement()?);
         }
 
@@ -135,7 +139,7 @@ impl Parser {
             left = self.parse_infix_expression(left)?;
         }
 
-        if call && self.curr_token_is(&Token::RParen) || self.curr_token_is(&Token::RBrace) {
+        if call && self.curr_token_is(&Token::RParen) {
             self.next_tokens()?;
         }
 
@@ -196,7 +200,7 @@ impl Parser {
             self.parse_block_statements()?,
         ));
 
-        while self.curr_token_is(&Token::RBrace) || self.peek_token_is(&Token::RBrace) {
+        if self.curr_token_is(&Token::RBrace) {
             self.next_tokens()?;
         }
 
