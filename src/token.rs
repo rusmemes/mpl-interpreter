@@ -5,7 +5,7 @@ pub enum Token {
     Illegal(char),
     Eof,
     Ident(String),
-    Int(i32),
+    Int(i64),
     Double(f64),
     Assign,
     Plus,
@@ -77,7 +77,7 @@ pub fn lookup_number(literal: &str) -> Result<Token, String> {
                 .map_err(|_| format!("failed to parse as double {}", literal))
         }
     } else {
-        literal.parse::<i32>()
+        literal.parse::<i64>()
             .map(Int)
             .map_err(|_| format!("failed to parse as double {}", literal))
     }
