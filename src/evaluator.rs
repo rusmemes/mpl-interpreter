@@ -31,6 +31,8 @@ impl Evaluator {
         if let Some(expression) = expression_node {
             return match expression {
                 ExpressionNode::Integer(Token::Int(int)) => Object::Integer(int),
+                ExpressionNode::Boolean(Token::True) => Object::Boolean(true),
+                ExpressionNode::Boolean(Token::False) => Object::Boolean(false),
                 _ => Object::Null
             }
         }
@@ -54,9 +56,26 @@ mod test {
         }
     }
 
+    #[test]
+    fn test_eval_boolean_expression() {
+        let cases = vec![("true", true), ("false", false)];
+
+        for (input, expected) in cases {
+            let evaluated = test_eval(input);
+            test_boolean_object(evaluated, expected);
+        }
+    }
+
     fn test_integer_object(object: Object, expected: i64) {
         match object {
             Object::Integer(int) => assert_eq!(int, expected),
+            other => panic!("unexpected type of object {other}")
+        }
+    }
+
+    fn test_boolean_object(object: Object, expected: bool) {
+        match object {
+            Object::Boolean(bool) => assert_eq!(bool, expected),
             other => panic!("unexpected type of object {other}")
         }
     }
