@@ -1,0 +1,71 @@
+use crate::ast::{ExpressionNode, Program, StatementNode};
+use crate::object::Object;
+use crate::token::Token;
+
+pub struct Evaluator {}
+
+impl Evaluator {
+
+    pub fn new() -> Self {
+        Self {}
+    }
+
+    pub fn eval(&self, program: Program) -> Object {
+        let mut result = Object::Null;
+
+        for stmt in program.statements {
+            result = self.eval_statement(stmt);
+        }
+
+        result
+    }
+
+    fn eval_statement(&self, stmt: StatementNode) -> Object {
+        match stmt {
+            StatementNode::Expression(expr) => self.eval_expression(expr),
+            _ => Object::Null,
+        }
+    }
+
+    fn eval_expression(&self, expression_node: Option<ExpressionNode>) -> Object {
+        if let Some(expression) = expression_node {
+            return match expression {
+                ExpressionNode::Integer(Token::Int(int)) => Object::Integer(int),
+                _ => Object::Null
+            }
+        }
+        Object::Null
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use crate::lexer::Lexer;
+    use crate::parser::Parser;
+
+    #[test]
+    fn test_eval_integer_expression() {
+        let cases = vec![("5", 5), ("10", 10)];
+
+        for (input, expected) in cases {
+            let evaluated = test_eval(input);
+            test_integer_object(evaluated, expected);
+        }
+    }
+
+    fn test_integer_object(object: Object, expected: i64) {
+        match object {
+            Object::Integer(int) => assert_eq!(int, expected),
+            other => panic!("unexpected type of object {other}")
+        }
+    }
+
+    fn test_eval(exp: &str) -> Object {
+        let lexer = Lexer::new(exp);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+
+        Evaluator::new().eval(program)
+    }
+}

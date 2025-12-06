@@ -1,4 +1,4 @@
-use crate::ast::Node;
+use crate::evaluator::Evaluator;
 use crate::lexer::Lexer;
 use crate::parser::Parser;
 use std::io::{Stdin, Stdout, Write};
@@ -21,7 +21,8 @@ pub fn start(stdin: Stdin, mut stdout: Stdout) {
         let lexer: Lexer = Lexer::new(&buffer);
         let mut parser = Parser::new(lexer).expect("Failed to create parser");
         let program = parser.parse().expect("Failed to parse program");
+        let object = Evaluator::new().eval(program);
 
-        write!(stdout, "{:?}\n", program.to_string()).expect("Failed to write to stdout");
+        write!(stdout, "{object}\n").expect("Failed to write to stdout");
     }
 }

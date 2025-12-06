@@ -144,8 +144,6 @@ impl Parser {
             self.next_tokens()?;
         }
 
-        // Allow expressions ending with a closing parenthesis without a trailing semicolon
-        // e.g., "-(1+2)" at EOF should be accepted similarly to "-(1+2);"
         if self.curr_token_is(&Token::RParen) && self.peek_token_is(&Token::Eof) {
             self.next_tokens()?;
         }
@@ -356,9 +354,7 @@ impl Parser {
     }
 
     fn parse_minus_expr(&mut self) -> Result<ExpressionNode, String> {
-        // consume '-'
         self.next_tokens()?;
-        // Build as an infix expression: (0 - expr)
         let left = ExpressionNode::Integer(Token::Int(0));
         let right = self.parse_expression(PrecedenceLevel::Prefix)?;
         Ok(ExpressionNode::Expression(

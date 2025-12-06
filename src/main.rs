@@ -5,6 +5,8 @@ mod lexer;
 mod repl;
 mod token;
 mod parser;
+mod object;
+mod evaluator;
 
 use crate::repl::start;
 
