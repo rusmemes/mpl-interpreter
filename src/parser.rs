@@ -108,6 +108,7 @@ impl Parser {
             Token::Int(_) => self.just_token_wrapper(ExpressionNode::Integer),
             Token::Double(_) => self.just_token_wrapper(ExpressionNode::Double),
             Token::Bang => self.parse_bang_expr(),
+            Token::Minus => self.parse_minus_expr(),
             Token::False => Ok(ExpressionNode::Boolean(self.current_token.take().unwrap())),
             Token::True => Ok(ExpressionNode::Boolean(self.current_token.take().unwrap())),
             Token::LParen => self.parse_grouped_expression(),
@@ -140,6 +141,12 @@ impl Parser {
         }
 
         if call && self.curr_token_is(&Token::RParen) {
+            self.next_tokens()?;
+        }
+
+        // Allow expressions ending with a closing parenthesis without a trailing semicolon
+        // e.g., "-(1+2)" at EOF should be accepted similarly to "-(1+2);"
+        if self.curr_token_is(&Token::RParen) && self.peek_token_is(&Token::Eof) {
             self.next_tokens()?;
         }
 
@@ -348,6 +355,19 @@ impl Parser {
         )))
     }
 
+    fn parse_minus_expr(&mut self) -> Result<ExpressionNode, String> {
+        // consume '-'
+        self.next_tokens()?;
+        // Build as an infix expression: (0 - expr)
+        let left = ExpressionNode::Integer(Token::Int(0));
+        let right = self.parse_expression(PrecedenceLevel::Prefix)?;
+        Ok(ExpressionNode::Expression(
+            Box::new(left),
+            Token::Minus,
+            Box::new(right),
+        ))
+    }
+
     fn parse_let_statement(&mut self) -> Result<StatementNode, String> {
         if let Some(Token::Ident(_)) = &self.peek_token {
             let identifier = self.peek_token.take().unwrap();
@@ -413,6 +433,19 @@ mod test {
     use crate::lexer::Lexer;
     use crate::parser::Parser;
     use crate::token::Token;
+
+    #[test]
+    fn minus_grouped_expressions() {
+        let input = r#"
+        -(1+2);
+        -(1+2)
+        "#;
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse();
+        assert!(program.is_ok());
+        assert_eq!(program.unwrap().statements.len(), 2);
+    }
 
     #[test]
     fn nested_function_body_eats_rbrace() {
