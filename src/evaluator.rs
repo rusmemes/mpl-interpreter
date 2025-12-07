@@ -37,11 +37,47 @@ impl Evaluator {
                 ExpressionNode::Boolean(Token::True) => Ok(Object::Boolean(true)),
                 ExpressionNode::Boolean(Token::False) => Ok(Object::Boolean(false)),
                 ExpressionNode::Bang(b) => self.eval_bang_expression(b),
+                ExpressionNode::If(condition, consequence, alternative) => {
+                    self.eval_if_expression(condition, consequence, alternative)
+                }
                 _ => Err(format!("Not implemented: {:?}", expression)),
             }
         } else {
             Err("Expression Not Found".to_string())
         }
+    }
+
+    fn eval_if_expression(
+        &self,
+        condition: Box<ExpressionNode>,
+        consequence: Vec<StatementNode>,
+        alternative: Option<Vec<StatementNode>>,
+    ) -> Result<Object, String> {
+        let condition_result = self.eval_expression(Some(*condition))?;
+        if let Object::Boolean(res) = &condition_result {
+            if *res {
+                Ok(self.eval_block_statements(consequence)?)
+            } else if let Some(else_blocks) = alternative {
+                Ok(self.eval_block_statements(else_blocks)?)
+            } else {
+                Ok(Object::Null)
+            }
+        } else {
+            Err(format!(
+                "Invalid condition expression result: {}",
+                condition_result
+            ))
+        }
+    }
+
+    fn eval_block_statements(&self, statements: Vec<StatementNode>) -> Result<Object, String> {
+        let mut result = Object::Null;
+        
+        for stmt in statements {
+            result = self.eval_statement(stmt)?;
+        }
+        
+        Ok(result)
     }
 
     fn eval_bang_expression(&self, b: Box<ExpressionNode>) -> Result<Object, String> {
@@ -235,6 +271,33 @@ mod test {
     use crate::lexer::Lexer;
     use crate::parser::Parser;
 
+    #[test]
+    fn test_eval_if_expressions() {
+        // then branch executed
+        let evaluated = test_eval("if true { 10 }").unwrap();
+        test_integer_object(evaluated, 10);
+
+        // no else branch and condition is false -> null
+        let evaluated = test_eval("if (false) { 10 }").unwrap();
+        let &Object::Null = &evaluated else {
+            panic!("expected Null, got {evaluated}")
+        };
+
+        // comparisons in conditions
+        let evaluated = test_eval("if (1 < 2) { 10 }").unwrap();
+        test_integer_object(evaluated, 10);
+
+        let evaluated = test_eval("if 1 > 2 { 10 } else { 20 }").unwrap();
+        test_integer_object(evaluated, 20);
+
+        let evaluated = test_eval("if (1 < 2) { 10 } else { 20 }").unwrap();
+        test_integer_object(evaluated, 10);
+
+        // boolean results inside branches
+        let evaluated = test_eval("if 1 < 2 { true } else { false }").unwrap();
+        test_boolean_object(evaluated, true);
+    }
+    
     #[test]
     fn test_eval_integer_infix_expressions() {
         let cases = vec![
