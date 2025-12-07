@@ -561,7 +561,7 @@ mod test {
         "#;
 
         let lexer = Lexer::new(input);
-        let mut parser = Parser::new(lexer);
+        let parser = Parser::new(lexer);
         let program = parser.unwrap().parse().unwrap();
         let statements = program.statements;
 

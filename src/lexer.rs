@@ -1,4 +1,4 @@
-use crate::token::{Token, lookup_ident, lookup_number};
+use crate::token::{lookup_ident, lookup_number, Token};
 use std::vec;
 
 pub struct Lexer {
@@ -242,9 +242,9 @@ mod test {
     fn lexer_accepts_not_eq_with_angle_brackets() {
         let input = "1 <> 2";
         let mut lexer = crate::lexer::Lexer::new(input);
-        let t1 = lexer.next_token().unwrap(); // 1
-        let t2 = lexer.next_token().unwrap(); // should be Illegal or Lt, but is NotEq
-        let t3 = lexer.next_token().unwrap(); // should be Illegal or Lt, but is NotEq
+        let _ = lexer.next_token().unwrap();
+        let t2 = lexer.next_token().unwrap();
+        let t3 = lexer.next_token().unwrap();
         assert_eq!(format!("{:?}", t2), "NotEq");
         assert_eq!(Token::Int(2), t3);
     }

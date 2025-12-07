@@ -204,19 +204,19 @@ impl Evaluator {
 
     fn eval_division(&self, left: Object, right: Object) -> Result<Object, String> {
         match (&left, &right) {
-            (Object::Integer(l), Object::Integer(0)) => {
+            (Object::Integer(_), Object::Integer(0)) => {
                 Err(format!("Division by zero: ({left}) / ({right})"))
             }
             (Object::Integer(l), Object::Integer(r)) => Ok(Object::Integer(l / r)),
-            (Object::Integer(l), Object::Double(0.0)) => {
+            (Object::Integer(_), Object::Double(0.0)) => {
                 Err(format!("Division by zero: ({left}) / ({right})"))
             }
             (Object::Integer(l), Object::Double(r)) => Ok(Object::Double((*l as f64) / r)),
-            (Object::Double(l), Object::Integer(0)) => {
+            (Object::Double(_), Object::Integer(0)) => {
                 Err(format!("Division by zero: ({left}) / ({right})"))
             }
             (Object::Double(l), Object::Integer(r)) => Ok(Object::Double(l / (*r as f64))),
-            (Object::Double(l), Object::Double(0.0)) => {
+            (Object::Double(_), Object::Double(0.0)) => {
                 Err(format!("Division by zero: ({left}) / ({right})"))
             }
             (Object::Double(l), Object::Double(r)) => Ok(Object::Double(l / r)),
@@ -234,6 +234,62 @@ mod test {
     use super::*;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
+
+    #[test]
+    fn test_eval_integer_infix_expressions() {
+        let cases = vec![
+            ("1+4", 5),
+            ("20-10", 10),
+            ("2*2", 4),
+            ("10/2", 5),
+        ];
+
+        for (input, expected) in cases {
+            let evaluated = test_eval(input).unwrap();
+            test_integer_object(evaluated, expected);
+        }
+    }
+
+    #[test]
+    fn test_eval_double_infix_expressions() {
+        let cases = vec![
+            ("1.11+4.1", 5.21),
+            ("20.3-10", 10.3),
+            ("2.5*2", 5.0),
+            ("10/2.5", 4.0),
+        ];
+
+        for (input, expected) in cases {
+            let evaluated = test_eval(input).unwrap();
+            test_double_object(evaluated, expected);
+        }
+    }
+
+    #[test]
+    fn test_eval_boolean_infix_expressions() {
+        let cases = vec![
+            ("true == false", false),
+            ("!true == false", true),
+            ("!true == !false", false),
+            ("true == !false", true),
+            ("!!true == !!false", false),
+            ("!!true == !!true", true),
+            ("1 != 2", true),
+            ("1 != 1", false),
+            ("1 == 1", true),
+            ("1 < 2", true),
+            ("2 < 1", false),
+            ("2 < 2", false),
+            ("1 > 2", false),
+            ("1 + 1 == 2", true),
+            ("1 + 1 != 3 - 1", false),
+        ];
+
+        for (input, expected) in cases {
+            let evaluated = test_eval(input).unwrap();
+            test_boolean_object(evaluated, expected);
+        }
+    }
 
     #[test]
     fn test_eval_integer_expression() {
@@ -273,6 +329,13 @@ mod test {
     fn test_integer_object(object: Object, expected: i64) {
         match object {
             Object::Integer(int) => assert_eq!(int, expected),
+            other => panic!("unexpected type of object {other}"),
+        }
+    }
+
+    fn test_double_object(object: Object, expected: f64) {
+        match object {
+            Object::Double(double) => assert_eq!(double, expected),
             other => panic!("unexpected type of object {other}"),
         }
     }
