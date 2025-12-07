@@ -34,8 +34,7 @@ impl Evaluator {
                 ExpressionNode::Boolean(Token::True) => Ok(Object::Boolean(true)),
                 ExpressionNode::Boolean(Token::False) => Ok(Object::Boolean(false)),
                 ExpressionNode::Bang(b) => {
-                    let node = *b;
-                    match self.eval_expression(Some(node))? {
+                    match self.eval_expression(Some(*b))? {
                         Object::Boolean(boolean) => Ok(Object::Boolean(!boolean)),
                         other => Err(format!("Non boolean result in bang expression: {:?}", other.to_string())),
                     }
