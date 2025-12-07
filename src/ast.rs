@@ -88,7 +88,7 @@ impl Node for ExpressionNode {
             }
             ExpressionNode::Call(function, arguments) => {
                 let mut output = function.to_string();
-                
+
                 output.push_str("(");
                 if !arguments.is_empty() {
                     for argument in arguments {
@@ -99,7 +99,7 @@ impl Node for ExpressionNode {
                     output.pop();
                 }
                 output.push_str(")");
-                
+
                 output
             }
             ExpressionNode::Identifier(ident) => ident.literal(),

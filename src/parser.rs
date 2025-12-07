@@ -355,13 +355,21 @@ impl Parser {
 
     fn parse_minus_expr(&mut self) -> Result<ExpressionNode, String> {
         self.next_tokens()?;
-        let left = ExpressionNode::Integer(Token::Int(0));
-        let right = self.parse_expression(PrecedenceLevel::Prefix)?;
-        Ok(ExpressionNode::Expression(
-            Box::new(left),
-            Token::Minus,
-            Box::new(right),
-        ))
+        let expr = self.parse_expression(PrecedenceLevel::Prefix)?;
+
+        match expr {
+            ExpressionNode::Integer(Token::Int(value)) => {
+                Ok(ExpressionNode::Integer(Token::Int(-value)))
+            }
+            ExpressionNode::Double(Token::Double(value)) => {
+                Ok(ExpressionNode::Double(Token::Double(-value)))
+            }
+            other => Ok(ExpressionNode::Expression(
+                Box::new(ExpressionNode::Integer(Token::Int(0))),
+                Token::Minus,
+                Box::new(other),
+            )),
+        }
     }
 
     fn parse_let_statement(&mut self) -> Result<StatementNode, String> {
@@ -701,18 +709,14 @@ mod test {
         }
 
         match &statements[2] {
-            StatementNode::Return(Some(ExpressionNode::Expression(
-                left,
-                Token::Asterisk,
-                right,
-            ))) => {
+            StatementNode::Return(Some(ExpressionNode::Expression(left, Token::Minus, right))) => {
                 match left.as_ref() {
-                    ExpressionNode::Integer(Token::Int(value)) => assert_eq!(-1, *value),
+                    ExpressionNode::Integer(Token::Int(value)) => assert_eq!(0, *value),
                     other => panic!("expected Integer but got {:?}", other),
                 }
                 match right.as_ref() {
                     ExpressionNode::Identifier(Token::Ident(value)) => assert_eq!("a", value),
-                    other => panic!("expected Integer but got {:?}", other),
+                    other => panic!("expected Identifier but got {:?}", other),
                 }
             }
             other => panic!("expected StatementNode::Let but got {:?}", other),
@@ -836,7 +840,7 @@ mod test {
         assert_eq!(statements.len(), 18);
         assert_eq!(&statements[0].to_string(), "(1 + (2 * 3))");
         assert_eq!(&statements[1].to_string(), "(4 + (5 * 6))");
-        assert_eq!(&statements[2].to_string(), "((-1 * a) * b)");
+        assert_eq!(&statements[2].to_string(), "((0 - a) * b)");
         assert_eq!(&statements[3].to_string(), "!(a)");
         assert_eq!(&statements[4].to_string(), "((a + b) + c)");
         assert_eq!(&statements[5].to_string(), "((a + b) - c)");
@@ -857,6 +861,6 @@ mod test {
         assert_eq!(&statements[14].to_string(), "((1 + (2 + 3)) + 4)");
         assert_eq!(&statements[15].to_string(), "(2 / (5 + 5))");
         assert_eq!(&statements[16].to_string(), "!((true == true))");
-        assert_eq!(&statements[17].to_string(), "(-1 * (5 + 5))");
+        assert_eq!(&statements[17].to_string(), "(0 - (5 + 5))");
     }
 }

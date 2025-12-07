@@ -102,7 +102,10 @@ impl Lexer {
                 self.read_char();
                 vec![Token::Semicolon]
             }
-            '-' => self.parse_minus()?,
+            '-' => {
+                self.read_char();
+                vec![Token::Minus]
+            }
             '!' => {
                 self.read_char();
                 if self.ch == '=' {
@@ -135,62 +138,6 @@ impl Lexer {
             }
             '\0' => vec![Token::Eof],
             _ => self.parse_identifier()?,
-        })
-    }
-
-    fn parse_minus(&mut self) -> Result<Vec<Token>, String> {
-        self.read_char();
-        let prev_token = self.prev_token.take();
-        Ok(if let Some(prev_token) = prev_token {
-            if prev_token == Token::Assign
-                || prev_token == Token::Semicolon
-                || prev_token == Token::Eq
-                || prev_token == Token::NotEq
-                || prev_token == Token::Minus
-                || prev_token == Token::Plus
-                || prev_token == Token::LBrace
-                || prev_token == Token::LParen
-                || prev_token == Token::Asterisk
-                || prev_token == Token::Slash
-                || prev_token == Token::Bang
-                || prev_token == Token::Return
-            {
-                if Lexer::is_valid_ident_part(self.ch) {
-                    let ident_literal: String = self.read_ident_literal();
-                    let token = lookup_ident(&ident_literal);
-                    if let Token::Ident(_) = token {
-                        vec![Token::Int(-1), Token::Asterisk, token]
-                    } else {
-                        vec![Token::Minus]
-                    }
-                } else if self.ch.is_numeric() {
-                    let mut literal: String = self.read_numeric_literal();
-                    if literal.chars().any(|c| c != '0' && c != '.') {
-                        literal.insert(0, '-');
-                    }
-                    vec![lookup_number(&literal)?]
-                } else if self.ch == '(' {
-                    vec![Token::Int(-1), Token::Asterisk]
-                } else {
-                    vec![Token::Minus]
-                }
-            } else {
-                vec![Token::Minus]
-            }
-        } else if prev_token.is_none() {
-            if self.ch.is_numeric() {
-                let mut literal: String = self.read_numeric_literal();
-                if literal.chars().any(|c| c != '0' && c != '.') {
-                    literal.insert(0, '-');
-                }
-                vec![lookup_number(&literal)?]
-            } else if self.ch == '(' {
-                vec![Token::Int(-1), Token::Asterisk]
-            } else {
-                vec![Token::Minus]
-            }
-        } else {
-            vec![Token::Minus]
         })
     }
 
@@ -296,21 +243,27 @@ mod test {
         "#;
 
         let expected: Vec<Token> = vec![
+            // !-a;
             Token::Bang,
-            Token::Int(-1),
-            Token::Asterisk,
+            Token::Minus,
             Token::Ident("a".to_string()),
             Token::Semicolon,
+
+            // let five_point_1 = 5.1;
             Token::Let,
             Token::Ident("five_point_1".to_string()),
             Token::Assign,
             Token::Double(5.1),
             Token::Semicolon,
+
+            // let ten = 10;
             Token::Let,
             Token::Ident("ten".to_string()),
             Token::Assign,
             Token::Int(10),
             Token::Semicolon,
+
+            // let minus = fn(x, y) { x - y; }
             Token::Let,
             Token::Ident("minus".to_string()),
             Token::Assign,
@@ -326,6 +279,8 @@ mod test {
             Token::Ident("y".to_string()),
             Token::Semicolon,
             Token::RBrace,
+
+            // let result = minus(five, ten);
             Token::Let,
             Token::Ident("result".to_string()),
             Token::Assign,
@@ -336,18 +291,24 @@ mod test {
             Token::Ident("ten".to_string()),
             Token::RParen,
             Token::Semicolon,
+
+            // !-/*5;
             Token::Bang,
             Token::Minus,
             Token::Slash,
             Token::Asterisk,
             Token::Int(5),
             Token::Semicolon,
+
+            // 5 < 10 > 5;
             Token::Int(5),
             Token::Lt,
             Token::Int(10),
             Token::Gt,
             Token::Int(5),
             Token::Semicolon,
+
+            // if 5 < 10 { return true; } else { return false; }
             Token::If,
             Token::Int(5),
             Token::Lt,
@@ -363,125 +324,192 @@ mod test {
             Token::False,
             Token::Semicolon,
             Token::RBrace,
+
+            // 10 == 10;
             Token::Int(10),
             Token::Eq,
             Token::Int(10),
             Token::Semicolon,
+
+            // 10 != 9;
             Token::Int(10),
             Token::NotEq,
             Token::Int(9),
             Token::Semicolon,
-            Token::Int(-1),
+
+            // -1;
+            Token::Minus,
+            Token::Int(1),
             Token::Semicolon,
+
+            // let minus_five_point_1 = -5.1;
             Token::Let,
             Token::Ident("minus_five_point_1".to_string()),
             Token::Assign,
-            Token::Double(-5.1),
+            Token::Minus,
+            Token::Double(5.1),
             Token::Semicolon,
+
+            // let minus_ten = -10;
             Token::Let,
             Token::Ident("minus_ten".to_string()),
             Token::Assign,
-            Token::Int(-10),
+            Token::Minus,
+            Token::Int(10),
             Token::Semicolon,
+
+            // 10 == -10;
             Token::Int(10),
             Token::Eq,
-            Token::Int(-10),
+            Token::Minus,
+            Token::Int(10),
             Token::Semicolon,
+
+            // 10 != -9;
             Token::Int(10),
             Token::NotEq,
-            Token::Int(-9),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-1),
             Token::Minus,
-            Token::Int(-2),
+            Token::Int(9),
             Token::Semicolon,
+
+            // let x = -1 - -2;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Double(-3.1),
-            Token::Plus,
-            Token::Int(-2),
-            Token::Semicolon,
-            Token::Let,
-            Token::Ident("x".to_string()),
-            Token::Assign,
-            Token::Int(-3),
             Token::Minus,
-            Token::Double(-2.3),
+            Token::Int(1),
+            Token::Minus,
+            Token::Minus,
+            Token::Int(2),
             Token::Semicolon,
+
+            // let x = -3.1 + -2;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Int(-3),
+            Token::Minus,
+            Token::Double(3.1),
             Token::Plus,
-            Token::Double(-2.3),
+            Token::Minus,
+            Token::Int(2),
             Token::Semicolon,
+
+            // let x = -3 - -2.3;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Int(-3),
+            Token::Minus,
+            Token::Int(3),
+            Token::Minus,
+            Token::Minus,
+            Token::Double(2.3),
+            Token::Semicolon,
+
+            // let x = -3 + -2.3;
+            Token::Let,
+            Token::Ident("x".to_string()),
+            Token::Assign,
+            Token::Minus,
+            Token::Int(3),
+            Token::Plus,
+            Token::Minus,
+            Token::Double(2.3),
+            Token::Semicolon,
+
+            // let x = -3 + 2.3;
+            Token::Let,
+            Token::Ident("x".to_string()),
+            Token::Assign,
+            Token::Minus,
+            Token::Int(3),
             Token::Plus,
             Token::Double(2.3),
             Token::Semicolon,
+
+            // let x = -3 + 1;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Int(-3),
+            Token::Minus,
+            Token::Int(3),
             Token::Plus,
             Token::Int(1),
             Token::Semicolon,
+
+            // let x = -1.2 != -2;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Double(-1.2),
+            Token::Minus,
+            Token::Double(1.2),
             Token::NotEq,
-            Token::Int(-2),
+            Token::Minus,
+            Token::Int(2),
             Token::Semicolon,
+
+            // let x = 1 != -2.1;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
             Token::Int(1),
             Token::NotEq,
-            Token::Double(-2.1),
+            Token::Minus,
+            Token::Double(2.1),
             Token::Semicolon,
+
+            // let x = -1 != 2.1;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Int(-1),
+            Token::Minus,
+            Token::Int(1),
             Token::NotEq,
             Token::Double(2.1),
             Token::Semicolon,
+
+            // let x = -1 == -2;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Int(-1),
+            Token::Minus,
+            Token::Int(1),
             Token::Eq,
-            Token::Int(-2),
+            Token::Minus,
+            Token::Int(2),
             Token::Semicolon,
+
+            // let x = 1.2 == -2.1;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
             Token::Double(1.2),
             Token::Eq,
-            Token::Double(-2.1),
+            Token::Minus,
+            Token::Double(2.1),
             Token::Semicolon,
+
+            // let x = -1 == 2.1;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Int(-1),
+            Token::Minus,
+            Token::Int(1),
             Token::Eq,
             Token::Double(2.1),
             Token::Semicolon,
+
+            // let x = -3 + -1;
             Token::Let,
             Token::Ident("x".to_string()),
             Token::Assign,
-            Token::Int(-3),
+            Token::Minus,
+            Token::Int(3),
             Token::Plus,
-            Token::Int(-1),
+            Token::Minus,
+            Token::Int(1),
             Token::Semicolon,
+
+            // let f = fn(x, y) { x * -(-y / -x) };
             Token::Let,
             Token::Ident("f".to_string()),
             Token::Assign,
@@ -494,19 +522,18 @@ mod test {
             Token::LBrace,
             Token::Ident("x".to_string()),
             Token::Asterisk,
-            Token::Int(-1),
-            Token::Asterisk,
+            Token::Minus,
             Token::LParen,
-            Token::Int(-1),
-            Token::Asterisk,
+            Token::Minus,
             Token::Ident("y".to_string()),
             Token::Slash,
-            Token::Int(-1),
-            Token::Asterisk,
+            Token::Minus,
             Token::Ident("x".to_string()),
             Token::RParen,
             Token::RBrace,
             Token::Semicolon,
+
+            // let f = fn(x) { -2.3 * -(-x - -1) };
             Token::Let,
             Token::Ident("f".to_string()),
             Token::Assign,
@@ -515,19 +542,20 @@ mod test {
             Token::Ident("x".to_string()),
             Token::RParen,
             Token::LBrace,
-            Token::Double(-2.3),
+            Token::Minus,
+            Token::Double(2.3),
             Token::Asterisk,
-            Token::Int(-1),
-            Token::Asterisk,
+            Token::Minus,
             Token::LParen,
-            Token::Int(-1),
-            Token::Asterisk,
+            Token::Minus,
             Token::Ident("x".to_string()),
             Token::Minus,
-            Token::Int(-1),
+            Token::Minus,
+            Token::Int(1),
             Token::RParen,
             Token::RBrace,
             Token::Semicolon,
+
             Token::Eof,
         ];
 
