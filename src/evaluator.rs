@@ -5,7 +5,6 @@ use crate::token::Token;
 pub struct Evaluator {}
 
 impl Evaluator {
-
     pub fn new() -> Self {
         Self {}
     }
@@ -31,32 +30,201 @@ impl Evaluator {
         if let Some(expression) = expression_node {
             match expression {
                 ExpressionNode::Expression(left, token, right) => {
-                    match token {
-                        Token::Plus => todo!(),
-                        Token::Minus => todo!(),
-                        Token::Asterisk => todo!(),
-                        Token::Slash => todo!(),
-                        Token::Lt => todo!(),
-                        Token::Gt => todo!(),
-                        Token::Eq => todo!(),
-                        Token::NotEq => todo!(),
-                        other => Err(format!("Unexpected operand for infix expression: {:?}", other)),
-                    }
-                },
+                    self.eval_infix_expression(left, token, right)
+                }
                 ExpressionNode::Integer(Token::Int(int)) => Ok(Object::Integer(int)),
                 ExpressionNode::Double(Token::Double(double)) => Ok(Object::Double(double)),
                 ExpressionNode::Boolean(Token::True) => Ok(Object::Boolean(true)),
                 ExpressionNode::Boolean(Token::False) => Ok(Object::Boolean(false)),
-                ExpressionNode::Bang(b) => {
-                    match self.eval_expression(Some(*b))? {
-                        Object::Boolean(boolean) => Ok(Object::Boolean(!boolean)),
-                        other => Err(format!("Non boolean result in bang expression: {:?}", other.to_string())),
-                    }
-                },
+                ExpressionNode::Bang(b) => self.eval_bang_expression(b),
                 _ => Err(format!("Not implemented: {:?}", expression)),
             }
         } else {
             Err("Expression Not Found".to_string())
+        }
+    }
+
+    fn eval_bang_expression(&self, b: Box<ExpressionNode>) -> Result<Object, String> {
+        match self.eval_expression(Some(*b))? {
+            Object::Boolean(boolean) => Ok(Object::Boolean(!boolean)),
+            other => Err(format!(
+                "Non boolean result in bang expression: {:?}",
+                other.to_string()
+            )),
+        }
+    }
+
+    fn eval_infix_expression(
+        &self,
+        left: Box<ExpressionNode>,
+        token: Token,
+        right: Box<ExpressionNode>,
+    ) -> Result<Object, String> {
+        match token {
+            Token::Plus => self.eval_plus(
+                self.eval_expression(Some(*left))?,
+                self.eval_expression(Some(*right))?,
+            ),
+            Token::Minus => self.eval_minus(
+                self.eval_expression(Some(*left))?,
+                self.eval_expression(Some(*right))?,
+            ),
+            Token::Asterisk => self.eval_multiplication(
+                self.eval_expression(Some(*left))?,
+                self.eval_expression(Some(*right))?,
+            ),
+            Token::Slash => self.eval_division(
+                self.eval_expression(Some(*left))?,
+                self.eval_expression(Some(*right))?,
+            ),
+            Token::Lt => self.eval_lower_than(
+                self.eval_expression(Some(*left))?,
+                self.eval_expression(Some(*right))?,
+            ),
+            Token::Gt => self.eval_greater_than(
+                self.eval_expression(Some(*left))?,
+                self.eval_expression(Some(*right))?,
+            ),
+            Token::Eq => self.eval_equals(
+                self.eval_expression(Some(*left))?,
+                self.eval_expression(Some(*right))?,
+            ),
+            Token::NotEq => self.eval_not_equals(
+                self.eval_expression(Some(*left))?,
+                self.eval_expression(Some(*right))?,
+            ),
+            other => Err(format!(
+                "Unexpected operand for infix expression: {:?}",
+                other
+            )),
+        }
+    }
+
+    fn eval_equals(&self, left: Object, right: Object) -> Result<Object, String> {
+        match (left, right) {
+            (Object::Integer(l), Object::Integer(r)) => Ok(Object::Boolean(l == r)),
+            (Object::Integer(l), Object::Double(r)) => Ok(Object::Boolean((l as f64) == r)),
+            (Object::Double(l), Object::Integer(r)) => Ok(Object::Boolean(l == (r as f64))),
+            (Object::Double(l), Object::Double(r)) => Ok(Object::Boolean(l == r)),
+            (Object::Boolean(l), Object::Boolean(r)) => Ok(Object::Boolean(l == r)),
+            (Object::String(l), Object::String(r)) => Ok(Object::Boolean(l == r)),
+            (l, r) => Err(format!(
+                "Unsupported arguments of expression: ({l}):{} == ({r}):{}",
+                l.object_type(),
+                r.object_type()
+            )),
+        }
+    }
+
+    fn eval_not_equals(&self, left: Object, right: Object) -> Result<Object, String> {
+        match (left, right) {
+            (Object::Integer(l), Object::Integer(r)) => Ok(Object::Boolean(l != r)),
+            (Object::Integer(l), Object::Double(r)) => Ok(Object::Boolean((l as f64) != r)),
+            (Object::Double(l), Object::Integer(r)) => Ok(Object::Boolean(l != (r as f64))),
+            (Object::Double(l), Object::Double(r)) => Ok(Object::Boolean(l != r)),
+            (Object::Boolean(l), Object::Boolean(r)) => Ok(Object::Boolean(l != r)),
+            (Object::String(l), Object::String(r)) => Ok(Object::Boolean(l != r)),
+            (l, r) => Err(format!(
+                "Unsupported arguments of expression: ({l}):{} != ({r}):{}",
+                l.object_type(),
+                r.object_type()
+            )),
+        }
+    }
+
+    fn eval_greater_than(&self, left: Object, right: Object) -> Result<Object, String> {
+        match (left, right) {
+            (Object::Integer(l), Object::Integer(r)) => Ok(Object::Boolean(l > r)),
+            (Object::Integer(l), Object::Double(r)) => Ok(Object::Boolean((l as f64) > r)),
+            (Object::Double(l), Object::Integer(r)) => Ok(Object::Boolean(l > (r as f64))),
+            (Object::Double(l), Object::Double(r)) => Ok(Object::Boolean(l > r)),
+            (l, r) => Err(format!(
+                "Unsupported arguments of expression: ({l}):{} > ({r}):{}",
+                l.object_type(),
+                r.object_type()
+            )),
+        }
+    }
+
+    fn eval_lower_than(&self, left: Object, right: Object) -> Result<Object, String> {
+        match (left, right) {
+            (Object::Integer(l), Object::Integer(r)) => Ok(Object::Boolean(l < r)),
+            (Object::Integer(l), Object::Double(r)) => Ok(Object::Boolean((l as f64) < r)),
+            (Object::Double(l), Object::Integer(r)) => Ok(Object::Boolean(l < (r as f64))),
+            (Object::Double(l), Object::Double(r)) => Ok(Object::Boolean(l < r)),
+            (l, r) => Err(format!(
+                "Unsupported arguments of expression: ({l}):{} < ({r}):{}",
+                l.object_type(),
+                r.object_type()
+            )),
+        }
+    }
+
+    fn eval_plus(&self, left: Object, right: Object) -> Result<Object, String> {
+        match (left, right) {
+            (Object::Integer(l), Object::Integer(r)) => Ok(Object::Integer(l + r)),
+            (Object::Integer(l), Object::Double(r)) => Ok(Object::Double((l as f64) + r)),
+            (Object::Double(l), Object::Integer(r)) => Ok(Object::Double(l + (r as f64))),
+            (Object::Double(l), Object::Double(r)) => Ok(Object::Double(l + r)),
+            (l, r) => Err(format!(
+                "Unsupported arguments of expression: ({l}):{} + ({r}):{}",
+                l.object_type(),
+                r.object_type()
+            )),
+        }
+    }
+
+    fn eval_minus(&self, left: Object, right: Object) -> Result<Object, String> {
+        match (left, right) {
+            (Object::Integer(l), Object::Integer(r)) => Ok(Object::Integer(l - r)),
+            (Object::Integer(l), Object::Double(r)) => Ok(Object::Double((l as f64) - r)),
+            (Object::Double(l), Object::Integer(r)) => Ok(Object::Double(l - (r as f64))),
+            (Object::Double(l), Object::Double(r)) => Ok(Object::Double(l - r)),
+            (l, r) => Err(format!(
+                "Unsupported arguments of expression: ({l}):{} - ({r}):{}",
+                l.object_type(),
+                r.object_type()
+            )),
+        }
+    }
+
+    fn eval_multiplication(&self, left: Object, right: Object) -> Result<Object, String> {
+        match (left, right) {
+            (Object::Integer(l), Object::Integer(r)) => Ok(Object::Integer(l * r)),
+            (Object::Integer(l), Object::Double(r)) => Ok(Object::Double((l as f64) * r)),
+            (Object::Double(l), Object::Integer(r)) => Ok(Object::Double(l * (r as f64))),
+            (Object::Double(l), Object::Double(r)) => Ok(Object::Double(l * r)),
+            (l, r) => Err(format!(
+                "Unsupported arguments of expression: ({l}):{} * ({r}):{}",
+                l.object_type(),
+                r.object_type()
+            )),
+        }
+    }
+
+    fn eval_division(&self, left: Object, right: Object) -> Result<Object, String> {
+        match (&left, &right) {
+            (Object::Integer(l), Object::Integer(0)) => {
+                Err(format!("Division by zero: ({left}) / ({right})"))
+            }
+            (Object::Integer(l), Object::Integer(r)) => Ok(Object::Integer(l / r)),
+            (Object::Integer(l), Object::Double(0.0)) => {
+                Err(format!("Division by zero: ({left}) / ({right})"))
+            }
+            (Object::Integer(l), Object::Double(r)) => Ok(Object::Double((*l as f64) / r)),
+            (Object::Double(l), Object::Integer(0)) => {
+                Err(format!("Division by zero: ({left}) / ({right})"))
+            }
+            (Object::Double(l), Object::Integer(r)) => Ok(Object::Double(l / (*r as f64))),
+            (Object::Double(l), Object::Double(0.0)) => {
+                Err(format!("Division by zero: ({left}) / ({right})"))
+            }
+            (Object::Double(l), Object::Double(r)) => Ok(Object::Double(l / r)),
+            (l, r) => Err(format!(
+                "Unsupported arguments of expression: ({l}):{} / ({r}):{}",
+                l.object_type(),
+                r.object_type()
+            )),
         }
     }
 }
@@ -89,7 +257,12 @@ mod test {
 
     #[test]
     fn test_eval_bang_expression() {
-        let cases = vec![("!true", false), ("!false", true), ("!!true", true), ("!!false", false)];
+        let cases = vec![
+            ("!true", false),
+            ("!false", true),
+            ("!!true", true),
+            ("!!false", false),
+        ];
 
         for (input, expected) in cases {
             let evaluated = test_eval(input).unwrap();
@@ -100,14 +273,14 @@ mod test {
     fn test_integer_object(object: Object, expected: i64) {
         match object {
             Object::Integer(int) => assert_eq!(int, expected),
-            other => panic!("unexpected type of object {other}")
+            other => panic!("unexpected type of object {other}"),
         }
     }
 
     fn test_boolean_object(object: Object, expected: bool) {
         match object {
             Object::Boolean(bool) => assert_eq!(bool, expected),
-            other => panic!("unexpected type of object {other}")
+            other => panic!("unexpected type of object {other}"),
         }
     }
 
