@@ -30,7 +30,21 @@ impl Evaluator {
     fn eval_expression(&self, expression_node: Option<ExpressionNode>) -> Result<Object, String> {
         if let Some(expression) = expression_node {
             match expression {
+                ExpressionNode::Expression(left, token, right) => {
+                    match token {
+                        Token::Plus => todo!(),
+                        Token::Minus => todo!(),
+                        Token::Asterisk => todo!(),
+                        Token::Slash => todo!(),
+                        Token::Lt => todo!(),
+                        Token::Gt => todo!(),
+                        Token::Eq => todo!(),
+                        Token::NotEq => todo!(),
+                        other => Err(format!("Unexpected operand for infix expression: {:?}", other)),
+                    }
+                },
                 ExpressionNode::Integer(Token::Int(int)) => Ok(Object::Integer(int)),
+                ExpressionNode::Double(Token::Double(double)) => Ok(Object::Double(double)),
                 ExpressionNode::Boolean(Token::True) => Ok(Object::Boolean(true)),
                 ExpressionNode::Boolean(Token::False) => Ok(Object::Boolean(false)),
                 ExpressionNode::Bang(b) => {
@@ -75,7 +89,7 @@ mod test {
 
     #[test]
     fn test_eval_bang_expression() {
-        let cases = vec![("!true", false), ("!false", true)];
+        let cases = vec![("!true", false), ("!false", true), ("!!true", true), ("!!false", false)];
 
         for (input, expected) in cases {
             let evaluated = test_eval(input).unwrap();
