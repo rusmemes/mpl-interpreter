@@ -29,7 +29,7 @@ impl Evaluator {
 
     fn eval_expression(&self, expression_node: Option<ExpressionNode>) -> Result<Object, String> {
         if let Some(expression) = expression_node {
-            return match expression {
+            match expression {
                 ExpressionNode::Integer(Token::Int(int)) => Ok(Object::Integer(int)),
                 ExpressionNode::Boolean(Token::True) => Ok(Object::Boolean(true)),
                 ExpressionNode::Boolean(Token::False) => Ok(Object::Boolean(false)),
@@ -41,8 +41,9 @@ impl Evaluator {
                 },
                 _ => Err(format!("Not implemented: {:?}", expression)),
             }
+        } else {
+            Err("Expression Not Found".to_string())
         }
-        Err("Expression Not Found".to_string())
     }
 }
 
