@@ -21,7 +21,7 @@ pub fn start(stdin: Stdin, mut stdout: Stdout) {
         let lexer: Lexer = Lexer::new(&buffer);
         let mut parser = Parser::new(lexer).expect("Failed to create parser");
         let program = parser.parse().expect("Failed to parse program");
-        let object = Evaluator::new().eval(program);
+        let object = Evaluator::new().eval(program).expect("Failed to evaluate program");
 
         write!(stdout, "{object}\n").expect("Failed to write to stdout");
     }

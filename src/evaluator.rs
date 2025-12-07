@@ -10,33 +10,40 @@ impl Evaluator {
         Self {}
     }
 
-    pub fn eval(&self, program: Program) -> Object {
+    pub fn eval(&self, program: Program) -> Result<Object, String> {
         let mut result = Object::Null;
 
         for stmt in program.statements {
-            result = self.eval_statement(stmt);
+            result = self.eval_statement(stmt)?;
         }
 
-        result
+        Ok(result)
     }
 
-    fn eval_statement(&self, stmt: StatementNode) -> Object {
+    fn eval_statement(&self, stmt: StatementNode) -> Result<Object, String> {
         match stmt {
             StatementNode::Expression(expr) => self.eval_expression(expr),
-            _ => Object::Null,
+            _ => Err("Not implemented".to_string()),
         }
     }
 
-    fn eval_expression(&self, expression_node: Option<ExpressionNode>) -> Object {
+    fn eval_expression(&self, expression_node: Option<ExpressionNode>) -> Result<Object, String> {
         if let Some(expression) = expression_node {
             return match expression {
-                ExpressionNode::Integer(Token::Int(int)) => Object::Integer(int),
-                ExpressionNode::Boolean(Token::True) => Object::Boolean(true),
-                ExpressionNode::Boolean(Token::False) => Object::Boolean(false),
-                _ => Object::Null
+                ExpressionNode::Integer(Token::Int(int)) => Ok(Object::Integer(int)),
+                ExpressionNode::Boolean(Token::True) => Ok(Object::Boolean(true)),
+                ExpressionNode::Boolean(Token::False) => Ok(Object::Boolean(false)),
+                ExpressionNode::Bang(b) => {
+                    let node = *b;
+                    match self.eval_expression(Some(node))? {
+                        Object::Boolean(boolean) => Ok(Object::Boolean(!boolean)),
+                        other => Err(format!("Non boolean result in bang expression: {:?}", other.to_string())),
+                    }
+                },
+                _ => Err(format!("Not implemented: {:?}", expression)),
             }
         }
-        Object::Null
+        Err("Expression Not Found".to_string())
     }
 }
 
@@ -51,7 +58,7 @@ mod test {
         let cases = vec![("5", 5), ("10", 10)];
 
         for (input, expected) in cases {
-            let evaluated = test_eval(input);
+            let evaluated = test_eval(input).unwrap();
             test_integer_object(evaluated, expected);
         }
     }
@@ -61,7 +68,17 @@ mod test {
         let cases = vec![("true", true), ("false", false)];
 
         for (input, expected) in cases {
-            let evaluated = test_eval(input);
+            let evaluated = test_eval(input).unwrap();
+            test_boolean_object(evaluated, expected);
+        }
+    }
+
+    #[test]
+    fn test_eval_bang_expression() {
+        let cases = vec![("!true", false), ("!false", true)];
+
+        for (input, expected) in cases {
+            let evaluated = test_eval(input).unwrap();
             test_boolean_object(evaluated, expected);
         }
     }
@@ -80,7 +97,7 @@ mod test {
         }
     }
 
-    fn test_eval(exp: &str) -> Object {
+    fn test_eval(exp: &str) -> Result<Object, String> {
         let lexer = Lexer::new(exp);
         let mut parser = Parser::new(lexer).unwrap();
         let program = parser.parse().unwrap();
