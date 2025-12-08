@@ -14,6 +14,9 @@ impl Evaluator {
 
         for stmt in program.statements {
             result = self.eval_statement(stmt)?;
+            if let Object::Return(b) = result {
+                return Ok(*b);
+            }
         }
 
         Ok(result)
@@ -22,6 +25,7 @@ impl Evaluator {
     fn eval_statement(&self, stmt: StatementNode) -> Result<Object, String> {
         match stmt {
             StatementNode::Expression(expr) => self.eval_expression(expr),
+            StatementNode::Return(expr) => Ok(Object::Return(Box::new(self.eval_expression(expr)?))),
             _ => Err("Not implemented".to_string()),
         }
     }
@@ -75,6 +79,9 @@ impl Evaluator {
         
         for stmt in statements {
             result = self.eval_statement(stmt)?;
+            if let Object::Return(_) = result {
+                return Ok(result);
+            }
         }
         
         Ok(result)
@@ -270,6 +277,32 @@ mod test {
     use super::*;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
+
+    #[test]
+    fn test_return_statements() {
+        let cases = vec![
+            ("return 5", Object::Integer(5)),
+            ("return 5;", Object::Integer(5)),
+            ("return true;", Object::Boolean(true)),
+            ("return 2 + 2 * 2;", Object::Integer(6)),
+            (
+                r#"
+                if (10 > 1) {
+                    if (10 > 1) {
+                        return 10;
+                    }
+                    return 1;
+                }
+                "#,
+                Object::Integer(10)
+            ),
+        ];
+
+        for (input, expected) in cases {
+            let actual = test_eval(input).unwrap();
+            assert_eq!(actual, expected);
+        }
+    }
 
     #[test]
     fn test_eval_if_expressions() {

@@ -1,10 +1,12 @@
 use std::fmt::Display;
 
+#[derive(PartialEq, Debug)]
 pub enum Object {
     Integer(i64),
     Double(f64),
     Boolean(bool),
     String(String),
+    Return(Box<Object>),
     Null,
 }
 
@@ -15,6 +17,7 @@ impl Object {
             Object::Boolean(_) => String::from("Boolean"),
             Object::Double(_) => String::from("Double"),
             Object::String(_) => String::from("String"),
+            Object::Return(_) => String::from("Return"),
             Object::Null => String::from("Null"),
         }
     }
@@ -27,6 +30,7 @@ impl Display for Object {
             Object::Double(double) => write!(f, "{}", double),
             Object::Boolean(boolean) => write!(f, "{}", boolean),
             Object::String(string) => write!(f, "{}", string),
+            Object::Return(b) => write!(f, "{}", *b),
             Object::Null => write!(f, "null"),
         }
     }
