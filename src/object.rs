@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::fmt::Display;
 
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Clone)]
 pub enum Object {
     Integer(i64),
     Double(f64),
@@ -33,5 +34,26 @@ impl Display for Object {
             Object::Return(b) => write!(f, "{}", *b),
             Object::Null => write!(f, "null"),
         }
+    }
+}
+
+pub struct Environment {
+    store: HashMap<String, Object>,
+}
+
+impl Environment {
+    pub fn new() -> Self {
+        Self {
+            store: HashMap::new(),
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<Object> {
+        self.store.get(key).map(|o| o.clone())
+    }
+
+    pub fn set(&mut self, key: String, value: Object) -> Object {
+        self.store.insert(key, value.clone());
+        value
     }
 }

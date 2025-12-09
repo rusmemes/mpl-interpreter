@@ -82,7 +82,7 @@ impl Parser {
         if self.peek_token_is(&Token::RBrace) {
             self.next_tokens()?;
         } else {
-            while self.curr_token_is(&Token::Semicolon) || self.peek_token_is(&Token::Semicolon) {
+            while self.curr_token_is(&Token::Semicolon) || (self.peek_token_is(&Token::Semicolon) && (self.curr_token_is(&Token::RBrace) || self.curr_token_is(&Token::RParen))) {
                 self.next_tokens()?;
             }
         }
@@ -614,6 +614,16 @@ mod test {
         } else {
             panic!("Expected to be a Expression");
         }
+    }
+
+    #[test]
+    fn test_identifier_expressions() {
+        let input = "let x = 1; let y = x + 1; x;";
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer);
+        let program = parser.unwrap().parse().unwrap();
+        let statements = program.statements;
+        assert_eq!(statements.len(), 3);
     }
 
     #[test]

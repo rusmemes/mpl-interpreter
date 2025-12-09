@@ -1,12 +1,17 @@
 use crate::ast::{ExpressionNode, Program, StatementNode};
-use crate::object::Object;
+use crate::object::{Environment, Object};
 use crate::token::Token;
+use std::cell::RefCell;
 
-pub struct Evaluator {}
+pub struct Evaluator {
+    env: RefCell<Environment>,
+}
 
 impl Evaluator {
     pub fn new() -> Self {
-        Self {}
+        Self {
+            env: RefCell::new(Environment::new()),
+        }
     }
 
     pub fn eval(&self, program: Program) -> Result<Object, String> {
@@ -25,14 +30,37 @@ impl Evaluator {
     fn eval_statement(&self, stmt: StatementNode) -> Result<Object, String> {
         match stmt {
             StatementNode::Expression(expr) => self.eval_expression(expr),
-            StatementNode::Return(expr) => Ok(Object::Return(Box::new(self.eval_expression(expr)?))),
-            _ => Err("Not implemented".to_string()),
+            StatementNode::Return(expr) => {
+                Ok(Object::Return(Box::new(self.eval_expression(expr)?)))
+            }
+            StatementNode::Let(token, expr) => self.eval_let_statement(token, expr),
+        }
+    }
+
+    fn eval_let_statement(
+        &self,
+        token: Token,
+        expr: Option<ExpressionNode>,
+    ) -> Result<Object, String> {
+        match token {
+            Token::Ident(identifier) => {
+                let object = self.eval_expression(expr)?;
+                Ok(self
+                    .env
+                    .borrow_mut()
+                    .set(identifier, object))
+            },
+            other => Err(format!(
+                "Unexpected token type for let statement: {:?}",
+                other
+            )),
         }
     }
 
     fn eval_expression(&self, expression_node: Option<ExpressionNode>) -> Result<Object, String> {
         if let Some(expression) = expression_node {
             match expression {
+                ExpressionNode::Identifier(token) => self.eval_identifier(token),
                 ExpressionNode::Expression(left, token, right) => {
                     self.eval_infix_expression(left, token, right)
                 }
@@ -48,6 +76,17 @@ impl Evaluator {
             }
         } else {
             Err("Expression Not Found".to_string())
+        }
+    }
+
+    fn eval_identifier(&self, token: Token) -> Result<Object, String> {
+        match token {
+            Token::Ident(identifier) => self
+                .env
+                .borrow()
+                .get(&identifier)
+                .ok_or_else(|| format!("Undefined variable `{}`", identifier)),
+            other => Err(format!("Unexpected token type for identifier: {:?}", other)),
         }
     }
 
@@ -76,14 +115,14 @@ impl Evaluator {
 
     fn eval_block_statements(&self, statements: Vec<StatementNode>) -> Result<Object, String> {
         let mut result = Object::Null;
-        
+
         for stmt in statements {
             result = self.eval_statement(stmt)?;
             if let Object::Return(_) = result {
                 return Ok(result);
             }
         }
-        
+
         Ok(result)
     }
 
@@ -279,6 +318,25 @@ mod test {
     use crate::parser::Parser;
 
     #[test]
+    fn test_let_statements() {
+        let cases = vec![
+            ("let five = 5;", Object::Integer(5)),
+            ("let five = 5; five;", Object::Integer(5)),
+            ("let ten = 10; let x = ten; x;", Object::Integer(10)),
+            ("let x = 1; let y = x + 1; y;", Object::Integer(2)),
+            ("let x = 1; let y = x + 1; x;", Object::Integer(1)),
+            ("let a = 2; let b = a + a * a; let c = b; c;", Object::Integer(6)),
+            ("let a = 2; let b = a + a * a; let c = b; c; a;", Object::Integer(2)),
+            ("let a = 2; let b = a + a * a; let c = b; c; a; b;", Object::Integer(6)),
+        ];
+
+        for (input, expected) in cases {
+            let actual = test_eval(input).unwrap();
+            assert_eq!(actual, expected);
+        }
+    }
+
+    #[test]
     fn test_return_statements() {
         let cases = vec![
             ("return 5", Object::Integer(5)),
@@ -294,7 +352,7 @@ mod test {
                     return 1;
                 }
                 "#,
-                Object::Integer(10)
+                Object::Integer(10),
             ),
         ];
 
@@ -330,7 +388,7 @@ mod test {
         let evaluated = test_eval("if 1 < 2 { true } else { false }").unwrap();
         test_boolean_object(evaluated, true);
     }
-    
+
     #[test]
     fn test_eval_integer_infix_expressions() {
         let cases = vec![
