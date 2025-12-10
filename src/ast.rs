@@ -9,14 +9,14 @@ pub struct Program {
     pub statements: Vec<StatementNode>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum StatementNode {
     Let(Token, Option<ExpressionNode>),
     Return(Option<ExpressionNode>),
     Expression(Option<ExpressionNode>),
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum ExpressionNode {
     Identifier(Token),
     Integer(Token),

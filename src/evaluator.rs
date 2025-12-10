@@ -2,15 +2,16 @@ use crate::ast::{ExpressionNode, Program, StatementNode};
 use crate::object::{Environment, Object};
 use crate::token::Token;
 use std::cell::RefCell;
+use std::rc::Rc;
 
 pub struct Evaluator {
-    env: RefCell<Environment>,
+    env: Rc<RefCell<Environment>>,
 }
 
 impl Evaluator {
     pub fn new() -> Self {
         Self {
-            env: RefCell::new(Environment::new()),
+            env: Rc::new(RefCell::new(Environment::new())),
         }
     }
 
@@ -68,6 +69,9 @@ impl Evaluator {
                 ExpressionNode::Bang(b) => self.eval_bang_expression(b),
                 ExpressionNode::If(condition, consequence, alternative) => {
                     self.eval_if_expression(condition, consequence, alternative)
+                }
+                ExpressionNode::Function(args, body) => {
+                    Ok(Object::Function(ExpressionNode::Function(args, body), self.env.clone()))
                 }
                 _ => Err(format!("Not implemented: {:?}", expression)),
             }
@@ -314,6 +318,31 @@ mod test {
     use crate::lexer::Lexer;
     use crate::parser::Parser;
 
+    #[test]
+    fn test_function_expressions() {
+        let cases = vec![
+            (
+                "fn(x) { x + 2 }", 
+                Object::Function(
+                    ExpressionNode::Function(
+                        vec![Token::Ident("x".to_string())],
+                        vec![StatementNode::Expression(Some(ExpressionNode::Expression(
+                            Box::new(ExpressionNode::Identifier(Token::Ident("x".to_string()))),
+                            Token::Plus,
+                            Box::new(ExpressionNode::Integer(Token::Int(2)))
+                        )))]
+                    ),
+                    Rc::new(RefCell::new(Environment::new())),
+                )
+            )
+        ];
+        
+        for (input, expected) in cases {
+            let actual = test_eval(input).unwrap();
+            assert_eq!(actual, expected);
+        }
+    }
+    
     #[test]
     fn test_let_statements() {
         let cases = vec![

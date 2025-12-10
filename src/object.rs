@@ -1,5 +1,8 @@
+use crate::ast::{ExpressionNode, Node};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Display;
+use std::rc::Rc;
 
 #[derive(PartialEq, Debug, Clone)]
 pub enum Object {
@@ -8,6 +11,7 @@ pub enum Object {
     Boolean(bool),
     String(String),
     Return(Box<Object>),
+    Function(ExpressionNode, Rc<RefCell<Environment>>),
     Null,
 }
 
@@ -19,6 +23,7 @@ impl Object {
             Object::Double(_) => String::from("Double"),
             Object::String(_) => String::from("String"),
             Object::Return(_) => String::from("Return"),
+            Object::Function(_, _) => String::from("Function"),
             Object::Null => String::from("Null"),
         }
     }
@@ -32,11 +37,13 @@ impl Display for Object {
             Object::Boolean(boolean) => write!(f, "{}", boolean),
             Object::String(string) => write!(f, "{}", string),
             Object::Return(b) => write!(f, "{}", *b),
+            Object::Function(function, _) => write!(f, "{}", function.to_string()),
             Object::Null => write!(f, "null"),
         }
     }
 }
 
+#[derive(PartialEq, Debug, Clone)]
 pub struct Environment {
     store: HashMap<String, Object>,
 }
