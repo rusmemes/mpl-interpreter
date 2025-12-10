@@ -45,10 +45,7 @@ impl Evaluator {
         match token {
             Token::Ident(identifier) => {
                 let object = self.eval_expression(expr)?;
-                Ok(self
-                    .env
-                    .borrow_mut()
-                    .set(identifier, object))
+                Ok(self.env.borrow_mut().set(identifier, object))
             },
             other => Err(format!(
                 "Unexpected token type for let statement: {:?}",
@@ -506,8 +503,8 @@ mod test {
 
     fn test_eval(exp: &str) -> Result<Object, String> {
         let lexer = Lexer::new(exp);
-        let mut parser = Parser::new(lexer).unwrap();
-        let program = parser.parse().unwrap();
+        let mut parser = Parser::new(lexer)?;
+        let program = parser.parse()?;
 
         Evaluator::new().eval(program)
     }
