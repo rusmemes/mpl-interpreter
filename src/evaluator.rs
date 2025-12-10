@@ -342,8 +342,8 @@ mod test {
             ("return 2 + 2 * 2;", Object::Integer(6)),
             (
                 r#"
-                if (10 > 1) {
-                    if (10 > 1) {
+                if 10 > 1 {
+                    if 10 > 1 {
                         return 10;
                     }
                     return 1;
