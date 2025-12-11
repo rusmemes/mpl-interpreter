@@ -509,6 +509,24 @@ mod test {
     }
 
     #[test]
+    fn test_function_expression_returning_function_literal() {
+        let input = r#"
+        let f1 = fn(x) { fn(y) { x + y }; };
+        let f2 = f1(1);
+        f2(2);
+        "#;
+
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+        assert_eq!(statements.len(), 3);
+        assert_eq!(&statements[0].to_string(), "let f1 = fn(x) { fn(y) { (x + y) } };");
+        assert_eq!(&statements[1].to_string(), "let f2 = f1(1);");
+        assert_eq!(&statements[2].to_string(), "f2(2)");
+    }
+
+    #[test]
     fn test_function_expressions() {
         let input = r#"
         let add = fn(x, y) { return x + y; };
@@ -620,7 +638,7 @@ mod test {
     fn test_identifier_expressions() {
         let input = "let x = 1; let y = x + 1; x;";
         let lexer = Lexer::new(input);
-        let mut parser = Parser::new(lexer);
+        let parser = Parser::new(lexer);
         let program = parser.unwrap().parse().unwrap();
         let statements = program.statements;
         assert_eq!(statements.len(), 3);

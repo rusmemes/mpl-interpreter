@@ -11,7 +11,7 @@ pub enum Object {
     Boolean(bool),
     String(String),
     Return(Box<Object>),
-    Function(ExpressionNode, Rc<RefCell<Environment>>),
+    Function(ExpressionNode, Environment),
     Null,
 }
 
@@ -45,22 +45,52 @@ impl Display for Object {
 
 #[derive(PartialEq, Debug, Clone)]
 pub struct Environment {
+    parent: Option<Rc<RefCell<Environment>>>,
     store: HashMap<String, Object>,
 }
 
 impl Environment {
     pub fn new() -> Self {
         Self {
+            parent: None,
             store: HashMap::new(),
         }
     }
 
+    pub fn add_parent(&mut self, parent: Rc<RefCell<Environment>>) {
+        self.parent = Some(parent);
+    }
+
     pub fn get(&self, key: &str) -> Option<Object> {
-        self.store.get(key).map(|o| o.clone())
+        match self.store.get(key).map(|o| o.clone()) {
+            None => match &self.parent {
+                None => None,
+                Some(env) => env.borrow().get(key),
+            },
+            res => res,
+        }
     }
 
     pub fn set(&mut self, key: String, value: Object) -> Object {
-        self.store.insert(key, value.clone());
-        value
+        if self.store.contains_key(&key) {
+            self.store.insert(key, value.clone());
+            value
+        } else {
+            match &mut self.parent {
+                None => {
+                    self.store.insert(key, value.clone());
+                    value
+                }
+                Some(env) => {
+                    let option = env.borrow().get(&key);
+                    if option.is_none() {
+                        self.store.insert(key, value.clone());
+                        value
+                    } else {
+                        env.borrow_mut().set(key, value)
+                    }
+                }
+            }
+        }
     }
 }

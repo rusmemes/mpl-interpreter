@@ -1,17 +1,18 @@
-use crate::ast::{ExpressionNode, Program, StatementNode};
+use crate::ast::{ExpressionNode, Node, Program, StatementNode};
 use crate::object::{Environment, Object};
 use crate::token::Token;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 pub struct Evaluator {
-    env: Rc<RefCell<Environment>>,
+    env: RefCell<Rc<RefCell<Environment>>>,
 }
 
 impl Evaluator {
     pub fn new() -> Self {
         Self {
-            env: Rc::new(RefCell::new(Environment::new())),
+            env: RefCell::new(Rc::new(RefCell::new(Environment::new()))),
         }
     }
 
@@ -46,8 +47,8 @@ impl Evaluator {
         match token {
             Token::Ident(identifier) => {
                 let object = self.eval_expression(expr)?;
-                Ok(self.env.borrow_mut().set(identifier, object))
-            },
+                Ok(self.env.borrow().borrow_mut().set(identifier, object))
+            }
             other => Err(format!(
                 "Unexpected token type for let statement: {:?}",
                 other
@@ -71,8 +72,32 @@ impl Evaluator {
                     self.eval_if_expression(condition, consequence, alternative)
                 }
                 ExpressionNode::Function(args, body) => {
-                    Ok(Object::Function(ExpressionNode::Function(args, body), self.env.clone()))
+                    let mut environment = Environment::new();
+                    environment.add_parent(self.env.borrow().clone());
+                    Ok(Object::Function(ExpressionNode::Function(args, body), environment))
                 }
+                ExpressionNode::Call(callee, passed_args) => match *callee {
+                    ExpressionNode::Identifier(Token::Ident(identifier)) => {
+                        let function = self.env.borrow().borrow().get(&identifier);
+                        Ok(self.eval_function_call(passed_args, identifier, function)?)
+                    }
+                    other => {
+                        if let ExpressionNode::Function(_, _) = &other {
+                            let mut environment = Environment::new();
+                            environment.add_parent(self.env.borrow().clone());
+                            Ok(self.eval_function_call(
+                                passed_args,
+                                other.to_string(),
+                                Some(Object::Function(other, environment)),
+                            )?)
+                        } else {
+                            Err(format!(
+                                "Identifier or function literal is expected instead of {:?}",
+                                other
+                            ))
+                        }
+                    }
+                },
                 _ => Err(format!("Not implemented: {:?}", expression)),
             }
         } else {
@@ -80,10 +105,96 @@ impl Evaluator {
         }
     }
 
+    fn eval_function_call(
+        &self,
+        passed_args: Vec<ExpressionNode>,
+        identifier: String,
+        function: Option<Object>,
+    ) -> Result<Object, String> {
+        match function {
+            None => Err(format!("Undefined function: {}", identifier)),
+            Some(function) => match function {
+                Object::Function(ExpressionNode::Function(expected_args, body), env) => {
+                    if expected_args.len() != passed_args.len() {
+                        Err(format!(
+                            "Expected {} arguments but got {} while calling {}",
+                            expected_args.len(),
+                            passed_args.len(),
+                            identifier
+                        ))
+                    } else {
+                        Ok(self.eval_call(passed_args, expected_args, body, env)?)
+                    }
+                }
+                other => Err(format!("Function is expected instead of {:?}", other)),
+            },
+        }
+    }
+
+    fn eval_call(
+        &self,
+        passed_args: Vec<ExpressionNode>,
+        expected_args: Vec<Token>,
+        body: Vec<StatementNode>,
+        mut env: Environment,
+    ) -> Result<Object, String> {
+
+        let evaluated_args: HashMap<String, Object> =
+            self.evaluate_arguments(expected_args, passed_args)?;
+
+        for (key, value) in evaluated_args {
+            env.set(key, value);
+        }
+
+        let curr_env = self.env.replace(Rc::new(RefCell::new(env)));
+
+        let mut res = Object::Null;
+        for stmt in body {
+            res = self.eval_statement(stmt)?;
+            if let Object::Return(obj) = res {
+                res = *obj;
+            }
+        }
+
+        self.env.replace(curr_env);
+
+        Ok(res)
+    }
+
+    fn evaluate_arguments(
+        &self,
+        expected_args: Vec<Token>,
+        passed_args: Vec<ExpressionNode>,
+    ) -> Result<HashMap<String, Object>, String> {
+        if expected_args.is_empty() {
+            Ok(Default::default())
+        } else {
+            let mut expected_args_iter = expected_args.into_iter();
+            let mut passed_args_iter = passed_args.into_iter();
+
+            let mut result = HashMap::new();
+
+            while let (Some(expected), Some(passed)) =
+                (expected_args_iter.next(), passed_args_iter.next())
+            {
+                match expected {
+                    Token::Ident(identifier) => {
+                        let object = self.eval_expression(Some(passed))?;
+                        result.insert(identifier, object);
+                    }
+                    other => return Err(format!("Expected identifier instead of {:?}", other)),
+                }
+            }
+
+            Ok(result)
+        }
+    }
+
     fn eval_identifier(&self, token: Token) -> Result<Object, String> {
         match token {
             Token::Ident(identifier) => self
                 .env
+                .borrow()
                 .borrow()
                 .get(&identifier)
                 .ok_or_else(|| format!("Undefined variable `{}`", identifier)),
@@ -319,30 +430,73 @@ mod test {
     use crate::parser::Parser;
 
     #[test]
-    fn test_function_expressions() {
+    fn test_call_expressions() {
         let cases = vec![
             (
-                "fn(x) { x + 2 }", 
-                Object::Function(
-                    ExpressionNode::Function(
-                        vec![Token::Ident("x".to_string())],
-                        vec![StatementNode::Expression(Some(ExpressionNode::Expression(
-                            Box::new(ExpressionNode::Identifier(Token::Ident("x".to_string()))),
-                            Token::Plus,
-                            Box::new(ExpressionNode::Integer(Token::Int(2)))
-                        )))]
-                    ),
-                    Rc::new(RefCell::new(Environment::new())),
-                )
-            )
+                "let identity = fn(x) { x }; identity(5);",
+                Object::Integer(5),
+            ),
+            (
+                "let identity = fn(x) { return x; }; identity(5);",
+                Object::Integer(5),
+            ),
+            ("let add = fn(x) { x + 5; }; add(5);", Object::Integer(10)),
+            (
+                "let add = fn(x) { return x + 5; }; add(add(5));",
+                Object::Integer(15),
+            ),
+            (
+                "let add = fn(x, y) { return x + y; }; add(5 + 5, add(5, 5));",
+                Object::Integer(20),
+            ),
+            ("fn() {0}()", Object::Integer(0)),
+            ("fn(x) {x+x*x}(2)", Object::Integer(6)),
+            (
+                r#"
+                let x = 1;
+                let add = fn(arg) { let x = arg + x };
+                add(2);
+                "#,
+                Object::Integer(3)
+            ),
+            (
+                r#"
+                let f1 = fn(x) { fn(y) { x + y }; };
+                let f2 = f1(1);
+                f2(2);
+                "#,
+                Object::Integer(3)
+            ),
         ];
-        
+
         for (input, expected) in cases {
             let actual = test_eval(input).unwrap();
             assert_eq!(actual, expected);
         }
     }
-    
+
+    #[test]
+    fn test_function_expressions() {
+        let mut environment = Environment::new();
+        environment.add_parent(Rc::new(RefCell::new(Environment::new())));
+        let cases = vec![(
+            "fn(x) { x + 2 }",
+            Object::Function(ExpressionNode::Function(
+                vec![Token::Ident("x".to_string())],
+                vec![StatementNode::Expression(Some(ExpressionNode::Expression(
+                    Box::new(ExpressionNode::Identifier(Token::Ident("x".to_string()))),
+                    Token::Plus,
+                    Box::new(ExpressionNode::Integer(Token::Int(2))),
+                )))],
+            ), environment),
+        )];
+
+        for (input, expected) in cases {
+            let actual = test_eval(input).unwrap();
+            assert_eq!(actual, expected);
+        }
+    }
+
     #[test]
     fn test_let_statements() {
         let cases = vec![
@@ -351,9 +505,18 @@ mod test {
             ("let ten = 10; let x = ten; x;", Object::Integer(10)),
             ("let x = 1; let y = x + 1; y;", Object::Integer(2)),
             ("let x = 1; let y = x + 1; x;", Object::Integer(1)),
-            ("let a = 2; let b = a + a * a; let c = b; c;", Object::Integer(6)),
-            ("let a = 2; let b = a + a * a; let c = b; c; a;", Object::Integer(2)),
-            ("let a = 2; let b = a + a * a; let c = b; c; a; b;", Object::Integer(6)),
+            (
+                "let a = 2; let b = a + a * a; let c = b; c;",
+                Object::Integer(6),
+            ),
+            (
+                "let a = 2; let b = a + a * a; let c = b; c; a;",
+                Object::Integer(2),
+            ),
+            (
+                "let a = 2; let b = a + a * a; let c = b; c; a; b;",
+                Object::Integer(6),
+            ),
         ];
 
         for (input, expected) in cases {
