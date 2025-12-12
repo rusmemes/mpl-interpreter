@@ -114,7 +114,14 @@ impl Parser {
             Token::LParen => self.parse_grouped_expression(),
             Token::If => self.parse_if_expression(),
             Token::Function => self.parse_function(),
-            other => Err(format!("Unexpected current token: {:?}", other)),
+            other => {
+                if self.curr_token_is(&Token::Semicolon) {
+                    self.next_tokens()?;
+                    self.parse_expression(precedence_level)
+                } else {
+                    Err(format!("Unexpected current token: {:?}", other))
+                }
+            },
         }?;
 
         let call = match &left {
@@ -545,17 +552,34 @@ mod test {
     }
 
     #[test]
+    fn test_function_expressions2() {
+        let input = r#"
+        if x < y { return -5; } else { if x > y { return 6; } else { return 7; } }
+        a;
+        "#;
+
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+
+        assert_eq!(statements.len(), 2);
+        assert_eq!(&statements[0].to_string(), "if (x < y) { return -5; } else { if (x > y) { return 6; } else { return 7; } }");
+        assert_eq!(&statements[1].to_string(), "a");
+    }
+
+    #[test]
     fn test_function_expressions() {
         let input = r#"
         let add = fn(x, y) { return x + y; };
         let get_one = fn() { return 1; };
         fn (arg) { arg };
         let f = fn() {
-            if x < y { true } else { false };
-            if x < y { return -1; };
-            if x < y { return -2; } else if x > y { return 3; } else { return 4; };
-            if x < y { return -5; } else { if x > y { return 6; } else { return 7; } };
-            if x < y { return -2 / (1 + 3); } else { return true; };
+            if x < y { true } else { false }
+            if x < y { return -1; }
+            if x < y { return -2; } else if x > y { return 3; } else { return 4; }
+            if x < y { return -5; } else { if x > y { return 6; } else { return 7; } }
+            if x < y { return -2 / (1 + 3); } else { return true; }
         };
         if x < y { return -5; } else { if x > y { return 6; } else { return 7; } }
         "#;
