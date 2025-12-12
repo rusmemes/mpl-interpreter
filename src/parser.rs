@@ -82,7 +82,7 @@ impl Parser {
         if self.peek_token_is(&Token::RBrace) {
             self.next_tokens()?;
         } else {
-            while self.curr_token_is(&Token::Semicolon) || (self.peek_token_is(&Token::Semicolon) && (self.curr_token_is(&Token::RBrace) || self.curr_token_is(&Token::RParen))) {
+            while self.curr_token_is(&Token::Semicolon) || (self.peek_token_is(&Token::Semicolon) && self.curr_token_is(&Token::RParen)) {
                 self.next_tokens()?;
             }
         }
@@ -512,6 +512,24 @@ mod test {
     fn test_function_expression_returning_function_literal() {
         let input = r#"
         let f1 = fn(x) { fn(y) { x + y }; };
+        let f2 = f1(1);
+        f2(2);
+        "#;
+
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer).unwrap();
+        let program = parser.parse().unwrap();
+        let statements = program.statements;
+        assert_eq!(statements.len(), 3);
+        assert_eq!(&statements[0].to_string(), "let f1 = fn(x) { fn(y) { (x + y) } };");
+        assert_eq!(&statements[1].to_string(), "let f2 = f1(1);");
+        assert_eq!(&statements[2].to_string(), "f2(2)");
+    }
+
+    #[test]
+    fn test_function_expression_returning_function_literal2() {
+        let input = r#"
+        let f1 = fn(x) { fn(y) { x + y } };
         let f2 = f1(1);
         f2(2);
         "#;
