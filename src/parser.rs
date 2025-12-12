@@ -555,6 +555,7 @@ mod test {
     fn test_function_expressions2() {
         let input = r#"
         if x < y { return -5; } else { if x > y { return 6; } else { return 7; } }
+        if x < y { return -2 / (1 + 3); } else { return true; }
         a;
         "#;
 
@@ -563,9 +564,10 @@ mod test {
         let program = parser.parse().unwrap();
         let statements = program.statements;
 
-        assert_eq!(statements.len(), 2);
+        assert_eq!(statements.len(), 3);
         assert_eq!(&statements[0].to_string(), "if (x < y) { return -5; } else { if (x > y) { return 6; } else { return 7; } }");
-        assert_eq!(&statements[1].to_string(), "a");
+        assert_eq!(&statements[1].to_string(), "if (x < y) { return (-2 / (1 + 3)); } else { return true; }");
+        assert_eq!(&statements[2].to_string(), "a");
     }
 
     #[test]
@@ -578,7 +580,6 @@ mod test {
             if x < y { true } else { false }
             if x < y { return -1; }
             if x < y { return -2; } else if x > y { return 3; } else { return 4; }
-            if x < y { return -5; } else { if x > y { return 6; } else { return 7; } }
             if x < y { return -2 / (1 + 3); } else { return true; }
         };
         if x < y { return -5; } else { if x > y { return 6; } else { return 7; } }
@@ -611,7 +612,7 @@ mod test {
         if let StatementNode::Let(ident, Some(ex)) = &statements[3] {
             assert_eq!("f", ident.literal());
             assert_eq!(
-                "fn() { if (x < y) { true } else { false } if (x < y) { return -1; } if (x < y) { return -2; } else { if (x > y) { return 3; } else { return 4; } } if (x < y) { return -5; } else { if (x > y) { return 6; } else { return 7; } } if (x < y) { return (-2 / (1 + 3)); } else { return true; } }",
+                "fn() { if (x < y) { true } else { false } if (x < y) { return -1; } if (x < y) { return -2; } else { if (x > y) { return 3; } else { return 4; } } if (x < y) { return (-2 / (1 + 3)); } else { return true; } }",
                 ex.to_string()
             );
         } else {
